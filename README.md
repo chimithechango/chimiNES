@@ -5,7 +5,7 @@ chimiNES
 
 [PORTION OF THE UI IN THIS PROGRAM WAS CREATED WITH THE ASSISTANCE OF ARTIFICIAL INTELLIGENCE]
 
-chimiNES is a lightweight, browser-based NES emulator built with HTML, CSS, and JavaScript, using JSNES as its backend for NES emulation. its a customizable frontend with JavaScript-based emulation to bring classic NES gaming to the browser without requiring a traditional installation or build process.
+chimiNES is a lightweight, browser-based NES emulator built with HTML, CSS, and JavaScript (index.html, css/style.css and js/app.js), using JSNES as its backend for NES emulation. its a customizable frontend with JavaScript-based emulation to bring classic NES gaming to the browser without requiring a traditional installation or build process.
 
 the frontend provides an interactive interface for loading ROMs, configuring controls, adjusting display settings, and managing experimental features. JSNES handles the core NES emulation, while chimiNES builds on top of it with additional interface customization, rendering options, and input functionality.
 
@@ -35,7 +35,7 @@ game details (steam-style properties): click the pencil on a game card, the bann
 
 steamgriddb artwork: search steamgriddb right from game details and pick a cover or banner from community artwork. new games can get their cover, banner, official title and year automatically, and settings → artwork has a "find artwork for all games" button. players only need a free steamgriddb api key (steamgriddb.com → preferences → api).
 
-site owner, one-time setup: steamgriddb doesn't accept calls straight from web pages, so chimiNES talks to it through a tiny relay. deploy it once with `npx wrangler deploy` inside steamgriddb-proxy/ and put the printed url in `DEFAULT_SGDB_PROXY` near the top of the steamgriddb section in index.html. see steamgriddb-proxy/README.md.
+steamgriddb: paste your free steamgriddb api key in settings → artwork. steamgriddb doesn't accept calls straight from web pages, so chimiNES makes them with libcurl.js through the same wisp proxy as RetroAchievements (encrypted end to end). nothing needs deploying; steamgriddb-proxy/ is an optional relay you can use instead (settings → artwork → advanced).
 
 menu sound effects: clicks, blips and chimes for navigating, selecting, going back, opening and closing panels, toggles, sliders, launching a game, pausing, saving and errors. they're synthesized live (no sound files), come in "8-bit" and "soft" styles, and can be turned off or turned down in settings → play → menu sounds.
 

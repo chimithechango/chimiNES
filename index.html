@@ -1344,9 +1344,9 @@ dialog.modal.account .modal-body{flex:1;min-height:0}
   <div class="modal-body" id="accBody"></div>
   <div class="modal-foot" style="display:block">
     <details class="adv">
-      <summary>Advanced: chimiNES server</summary>
-      <p class="note">Accounts, backups, RetroAchievements and netplay go through a chimiNES server. Deploy the Worker in the repo’s <code>server</code> folder and paste its URL here, or leave empty to use the built-in one.</p>
-      <div class="field" style="margin:10px 0 0"><input class="text-input plain" id="serverUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://chimines-server.your-name.workers.dev"></div>
+      <summary>Advanced: Wisp proxy for RetroAchievements</summary>
+      <p class="note">RetroAchievements requests are made with libcurl.js and tunnelled through a <a href="https://github.com/MercuryWorkshop/wisp-protocol" target="_blank" rel="noopener noreferrer">Wisp</a> server, the networking layer of Mercury Workshop’s Scramjet. The connection is encrypted end to end, so the proxy can’t read it. Leave this empty to use the default (wss://wisp.mercurywork.shop/), or run your own.</p>
+      <div class="field" style="margin:10px 0 0"><input class="text-input plain" id="wispUrl" type="url" autocomplete="off" spellcheck="false" placeholder="wss://wisp.mercurywork.shop/"></div>
     </details>
   </div>
 </dialog>
@@ -2087,12 +2087,13 @@ let dbPromise = null;
 function openDB() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 2);
+    const r = indexedDB.open(DB, 3);
     r.onupgradeneeded = () => {
       const d = r.result;
       if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'name' });
       const states = d.objectStoreNames.contains(STATE_STORE) ? r.transaction.objectStore(STATE_STORE) : d.createObjectStore(STATE_STORE, { keyPath: 'id', autoIncrement: true });
       if (!states.indexNames.contains('romName')) states.createIndex('romName', 'romName', { unique: false });
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); // small values such as the backup key
     };
     r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbPromise = null; }; res(d); };
     r.onerror = () => { dbPromise = null; rej(r.error || new Error('Could not open browser storage')); };
@@ -2766,7 +2767,7 @@ function showView(v) {
   if (v !== leaving) window.scrollTo(0, 0);
   renderAll();
   if (v === 'trophies') renderTrophies();
-  if (v === 'netplay') renderNetplay();
+  if (v === 'netplay') renderNetplay(); else { try { npLobbySync(); } catch (_) { /* online features not set up yet */ } }
   if (v === 'library' && v !== leaving) requestAnimationFrame(() => { const s = markSelected(true); if (s && document.activeElement === document.body) s.focus({ preventScroll: true }); });
 }
 function renderNowCard() {
@@ -3407,45 +3408,172 @@ const fmtBytes = n => !n ? '0 KB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' 
 const fmtTime = ms => { const m = Math.floor(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
 
 /* ------------------------------------------------------------------
-   chimiNES server (accounts, backups, RetroAchievements relay, netplay)
-   ------------------------------------------------------------------ */
-// The site owner deploys server/ once (npx wrangler deploy) and puts its URL here.
-const DEFAULT_SERVER = '';
-const serverBase = () => (pref.get('serverUrl', '').trim() || DEFAULT_SERVER).replace(/\/+$/, '');
-const serverReady = () => /^https?:\/\//.test(serverBase());
-const NO_SERVER = 'No chimiNES server is set up for this site yet. Add one under Account → Advanced.';
-
+   Accounts, backups, RetroAchievements and netplay without a server
+   ------------------------------------------------------------------
+   Everything here runs on a static host such as GitHub Pages:
+   - an account is a profile kept in this browser;
+   - backups go straight from the browser to a private repository in the
+     player's own GitHub account, and/or to a backup file;
+   - an account password encrypts those backups (AES-GCM, key from PBKDF2);
+   - RetroAchievements is reached with libcurl.js over a Wisp proxy;
+   - netplay connects players directly (WebRTC) through Trystero. */
 const account = (() => {
   const a = pref.json('account', null);
-  return a && typeof a.token === 'string' ? a : { token: null, profile: null, hasPassword: false, usage: null };
+  if (!a || !a.profile || typeof a.profile.username !== 'string') return { profile: null, keys: null, gh: null, exportedAt: 0 };
+  return { profile: a.profile, keys: a.keys || null, gh: a.gh || null, exportedAt: a.exportedAt || 0 };
 })();
-const signedIn = () => !!account.token;
-function saveAccount() { pref.setJson('account', account.token ? account : null); renderAccountButton(); }
+const signedIn = () => !!account.profile;
+const hasPw = () => !!account.keys;
+function saveAccount() { pref.setJson('account', account.profile ? account : null); renderAccountButton(); }
+function clearAccount() { Object.assign(account, { profile: null, keys: null, gh: null, exportedAt: 0 }); dek = null; dbOp('readwrite', s => s.delete('dek'), KV_STORE).catch(() => {}); pref.setJson('cloudDeletes', []); saveAccount(); }
 
-async function api(path, { method = 'GET', body, headers = {}, raw = false, auth = true } = {}) {
-  if (!serverReady()) throw new Error(NO_SERVER);
-  const hd = { ...headers };
-  if (auth && account.token) hd.Authorization = 'Bearer ' + account.token;
-  let b = body;
-  if (body != null && !(body instanceof ArrayBuffer) && !ArrayBuffer.isView(body) && typeof body !== 'string') { b = JSON.stringify(body); hd['Content-Type'] = 'application/json'; }
+/* ---------------- Encryption ----------------
+   A random data key encrypts the backup. The password only wraps that key,
+   so changing the password re-wraps one small value instead of every file. */
+const LOCKED = 'Your backup is locked. Enter your account password on the Account page to unlock it.';
+const ENC_MAGIC = [0x43, 0x48, 0x4d, 0x31]; // "CHM1"
+const PBKDF2_ITER = 250000;
+const te = new TextEncoder(), td = new TextDecoder();
+async function kekFrom(password, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+const isSealed = b => b.length > 16 && ENC_MAGIC.every((v, i) => b[i] === v);
+async function aesSeal(key, bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
+  const out = new Uint8Array(16 + ct.length); out.set(ENC_MAGIC); out.set(iv, 4); out.set(ct, 16);
+  return out;
+}
+const aesOpen = async (key, bytes) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(4, 16) }, key, bytes.subarray(16)));
+async function wrapKey(password, raw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return { v: 1, salt: bytesToB64(salt), iter: PBKDF2_ITER, wrapped: bytesToB64(await aesSeal(await kekFrom(password, salt, PBKDF2_ITER), raw)), at: Date.now() };
+}
+async function unwrapKey(keys, password) {
+  const kek = await kekFrom(password, b64ToBytes(keys.salt), keys.iter || PBKDF2_ITER);
+  try { return await aesOpen(kek, b64ToBytes(keys.wrapped)); } catch (_) { throw new Error('That password isn’t right.'); }
+}
+const KV_STORE = 'kv';
+let dek = null; // { raw, key } while unlocked
+async function loadDek() {
+  if (!account.keys) return null;
+  if (dek) return dek;
+  const raw = await dbOp('readonly', s => s.get('dek'), KV_STORE).catch(() => null);
+  if (raw) dek = { raw: new Uint8Array(raw), key: await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']) };
+  return dek;
+}
+async function setDek(raw) {
+  dek = raw ? { raw, key: await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']) } : null;
+  await dbOp('readwrite', s => raw ? s.put(raw, 'dek') : s.delete('dek'), KV_STORE);
+}
+async function seal(bytes) {
+  if (!account.keys) return bytes;
+  const d = await loadDek(); if (!d) throw new Error(LOCKED);
+  return aesSeal(d.key, bytes);
+}
+async function unseal(bytes, key) {
+  if (!isSealed(bytes)) return bytes;
+  const k = key || ((await loadDek()) || {}).key; if (!k) throw new Error(LOCKED);
+  try { return await aesOpen(k, bytes); } catch (_) { throw new Error('This backup was encrypted with a different account key.'); }
+}
+const sealJson = obj => seal(te.encode(JSON.stringify(obj)));
+const unsealJson = async (bytes, key) => JSON.parse(td.decode(await unseal(bytes, key)));
+
+/* ---------------- GitHub (the player's own private repository) ---------------- */
+const GH_DIR = 'chimiNES', P_ACC = GH_DIR + '/account.json', P_DATA = GH_DIR + '/data.bin', ROM_DIR = GH_DIR + '/roms/';
+const romPath = hash => ROM_DIR + hash + '.bin';
+const ghReady = () => !!(signedIn() && account.gh && account.gh.token && account.gh.repo);
+async function gh(path, { method = 'GET', body, raw = false, ok404 = false, token } = {}) {
+  const t = token || (account.gh && account.gh.token);
   let res;
-  try { res = await fetch(serverBase() + path, { method, headers: hd, body: b }); }
-  catch (_) { throw new Error('Couldn’t reach the chimiNES server. Check your connection and try again.'); }
-  if (raw && res.ok) return res;
-  let data = null; try { data = await res.json(); } catch (_) {}
+  try {
+    res = await fetch('https://api.github.com' + path, {
+      method, cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + t, Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch (_) { throw new Error('Couldn’t reach GitHub. Check your connection.'); }
+  if (ok404 && (res.status === 404 || res.status === 409)) return null;
   if (!res.ok) {
-    const e = new Error((data && data.error) || 'The server answered with an error (' + res.status + ').'); e.status = res.status;
-    if (res.status === 401 && auth && account.token && path !== '/api/logout') sessionExpired();
-    throw e;
+    let m = ''; try { m = (await res.json()).message || ''; } catch (_) {}
+    const e = new Error(res.status === 401 ? 'GitHub didn’t accept the token. It may have expired or been revoked.'
+      : res.status === 403 && /rate limit/i.test(m) ? 'GitHub is rate-limiting requests. Try again in a few minutes.'
+      : res.status === 403 || res.status === 404 ? 'The token can’t ' + (method === 'GET' ? 'read' : 'write to') + ' that repository. Give it Contents: Read and write access.'
+      : 'GitHub answered with an error (' + res.status + (m ? ': ' + m : '') + ').');
+    e.status = res.status; throw e;
   }
-  return data;
+  if (raw) return new Uint8Array(await res.arrayBuffer());
+  return res.status === 204 ? null : res.json();
 }
-function sessionExpired() {
-  const name = account.profile && account.profile.username;
-  Object.assign(account, { token: null, profile: null, hasPassword: false, usage: null }); saveAccount();
-  toast('You were signed out' + (name ? ' of ' + name : '') + '. Sign in again to keep backing up.', 'error', 'acct');
-  renderAccountDialog();
+const ghRepoPath = (g = account.gh) => '/repos/' + g.repo.split('/').map(encodeURIComponent).join('/');
+const ghFilePath = (p, g) => ghRepoPath(g) + '/contents/' + p.split('/').map(encodeURIComponent).join('/');
+async function ghTree(g = account.gh) {
+  const t = await gh(ghRepoPath(g) + '/git/trees/' + encodeURIComponent(g.branch || 'main') + '?recursive=1', { ok404: true, token: g.token });
+  const m = new Map();
+  for (const e of (t && t.tree) || []) if (e.type === 'blob' && e.path.startsWith(GH_DIR + '/')) m.set(e.path, e.sha);
+  return m;
 }
+const ghGet = (p, g = account.gh) => gh(ghFilePath(p, g) + '?ref=' + encodeURIComponent(g.branch || 'main'), { raw: true, token: g.token });
+async function ghPut(p, bytes, sha, message, tree) {
+  const r = await gh(ghFilePath(p), { method: 'PUT', body: { message, content: bytesToB64(bytes), branch: account.gh.branch, ...(sha ? { sha } : {}) } });
+  if (tree && r && r.content) tree.set(p, r.content.sha);
+}
+async function ghDel(p, sha, message, tree) {
+  await gh(ghFilePath(p), { method: 'DELETE', body: { message, sha, branch: account.gh.branch } }).catch(e => { if (e.status !== 404) throw e; });
+  if (tree) tree.delete(p);
+}
+// Finds (or creates) the private backup repository. Accepts "name" or "owner/name".
+async function ghConnect(token, repoInput) {
+  token = token.trim(); repoInput = repoInput.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
+  if (!token) throw new Error('Paste a GitHub token.');
+  if (!/^([A-Za-z0-9-]{1,39}\/)?[A-Za-z0-9._-]{1,100}$/.test(repoInput)) throw new Error('Enter a repository name, like chimines-backup.');
+  const me = await gh('/user', { token });
+  const repo = repoInput.includes('/') ? repoInput : me.login + '/' + repoInput;
+  let info = await gh('/repos/' + repo.split('/').map(encodeURIComponent).join('/'), { token, ok404: true });
+  if (!info && repo.split('/')[0].toLowerCase() === me.login.toLowerCase()) {
+    info = await gh('/user/repos', { method: 'POST', token, body: { name: repo.split('/')[1], private: true, auto_init: true, description: 'chimiNES backup (games, trophies, play time)' } })
+      .catch(() => { throw new Error('There’s no repository called ' + repo + ', and this token can’t create one. Create a private repository with that name on GitHub, then connect again.'); });
+  }
+  if (!info) throw new Error('Couldn’t find ' + repo + '. Check the name and the token’s access.');
+  if (!info.private) throw new Error(repo + ' is public. Use a private repository so your games aren’t shared with everyone.');
+  if (info.permissions && !info.permissions.push) throw new Error('The token can read ' + repo + ' but can’t write to it.');
+  return { token, repo: info.full_name, branch: info.default_branch || 'main', login: me.login };
+}
+async function ghReadAccount(g) {
+  const tree = await ghTree(g);
+  if (!tree.has(P_ACC)) return null;
+  const acc = JSON.parse(td.decode(await ghGet(P_ACC, g)));
+  return acc && acc.format === 'chimiNES-account' ? acc : null;
+}
+
+/* ---------------- RetroAchievements transport: libcurl.js over Wisp ----------------
+   retroachievements.org doesn't allow browser requests (no CORS) and only
+   answers emulator clients. libcurl.js makes the HTTPS request from inside the
+   page, tunnelled through a Wisp WebSocket proxy (the networking layer of
+   Mercury Workshop's Scramjet). TLS is end-to-end, so the proxy only relays
+   encrypted bytes and never sees your RetroAchievements password. */
+const WISP_DEFAULT = 'wss://wisp.mercurywork.shop/';
+const LIBCURL_URL = 'https://cdn.jsdelivr.net/npm/libcurl.js@0.7.5/libcurl_full.js';
+const LIBCURL_SRI = 'sha384-3tdG8O0pBzLL/H5gcrzmrzTwUw8EXM6vr2qszHS0OBDWH6jFWCEVlK/QZREme5D8';
+const wispUrl = () => pref.get('wispUrl', '').trim() || WISP_DEFAULT;
+let curlP = null, curlWs = '';
+function loadCurl() {
+  if (!curlP) curlP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = LIBCURL_URL; s.integrity = LIBCURL_SRI; s.crossOrigin = 'anonymous';
+    s.onload = () => {
+      // libcurl.js declares a global binding (not a window property).
+      const lc = typeof libcurl !== 'undefined' ? libcurl : window.libcurl; // eslint-disable-line no-undef
+      if (!lc) { rej(new Error('libcurl.js didn’t start')); return; }
+      Promise.resolve().then(() => lc.load_wasm()).then(() => res(lc), rej);
+    };
+    s.onerror = () => rej(new Error('Couldn’t load libcurl.js'));
+    document.head.append(s);
+  }).catch(e => { curlP = null; throw e; });
+  return curlP.then(lc => { const w = wispUrl(); if (w !== curlWs) { lc.set_websocket(w); curlWs = w; } return lc; });
+}
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out')), ms))]);
 
 /* ---------------- Avatars ---------------- */
 function avatarEl(p, size = 42) {
@@ -3461,13 +3589,6 @@ function renderAccountButton() {
   const b = $('accountBtn');
   b.replaceChildren(avatarEl(signedIn() ? account.profile : null, 40), h('span', { class: 'sync-dot' }));
   b.title = signedIn() ? (account.profile.displayName + ' (@' + account.profile.username + ')') : 'Sign in or create an account';
-}
-const publicProfiles = new Map();
-async function fetchPublicProfile(username) {
-  if (!username) return null;
-  const key = username.toLowerCase();
-  if (!publicProfiles.has(key)) publicProfiles.set(key, api('/api/users/' + encodeURIComponent(username), { auth: false }).catch(() => null));
-  return publicProfiles.get(key);
 }
 
 /* ---------------- Local trophies, stats ---------------- */
@@ -3489,7 +3610,7 @@ const TROPHIES = [
   ['account', 'user', 'Player One', 'Create a chimiNES account.'],
   ['avatar', 'image', 'Say Cheese', 'Set a profile picture.'],
   ['password', 'lock', 'Locked Down', 'Protect your account with a password.'],
-  ['backup', 'cloud', 'Off-site Backup', 'Back up a game to your account.'],
+  ['backup', 'cloud', 'Off-site Backup', 'Back up your games to GitHub or a backup file.'],
   ['netplay-host', 'globe', 'Open House', 'Host a netplay room.'],
   ['netplay-play', 'globe', 'Player Two Has Entered', 'Play a netplay game together for a minute.'],
   ['netplay-chat', 'chat', 'Trash Talk', 'Send a chat message in netplay.'],
@@ -3560,26 +3681,24 @@ function onStateSaved(isAuto) {
 }
 
 /* ------------------------------------------------------------------
-   Cloud backup: ROMs, game details, achievements and play time
-   ------------------------------------------------------------------ */
+   Backup: ROMs, game details, achievements and play time
+   ------------------------------------------------------------------
+   GitHub layout (in the player's private repository):
+     chimiNES/account.json   username + the wrapped key (never the password)
+     chimiNES/data.bin       profile, trophies, play time, game list + details
+     chimiNES/roms/<sha1>.bin  each ROM
+   data.bin and the ROMs are encrypted when the account has a password. */
 const META_KEYS = ['title', 'developer', 'year', 'genre', 'description', 'favorite', 'cover', 'banner', 'sgdbId'];
+const HASH40 = /^[0-9a-f]{40}$/;
 const cloud = {
-  busy: false, timers: {}, lastSync: Number(pref.get('lastSync', 0)) || 0, error: null,
+  busy: false, timers: {}, lastSync: Number(pref.get('lastSync', 0)) || 0, error: null, again: false,
   auto: () => pref.bool('cloudAuto', true),
   setState(s) { $('accountBtn').dataset.sync = s || ''; },
-  later(kind, ms = 4000) {
-    if (!signedIn() || !serverReady()) return;
+  later(kind, ms) {
+    if (!ghReady()) return;
     clearTimeout(this.timers[kind]);
-    this.timers[kind] = setTimeout(() => {
-      const run = kind === 'ach' ? this.pushAchievements() : kind === 'stats' ? this.pushStats() : null;
-      if (run) run.catch(() => {});
-    }, kind === 'stats' ? 120000 : ms);
+    this.timers[kind] = setTimeout(() => this.sync({ quiet: true }), ms || (kind === 'stats' ? 300000 : kind === 'ach' ? 20000 : 4000));
   },
-  async pushAchievements() {
-    const merged = await api('/api/sync/achievements', { method: 'PUT', body: achData });
-    if (mergeLocalAch(merged)) { pref.setJson('achievements', achData); if (view === 'trophies') renderTrophies(); }
-  },
-  async pushStats() { await api('/api/sync/stats', { method: 'PUT', body: { games: stats.games } }); },
   async romHash(rec) {
     if (rec.sha1 && HASH40.test(rec.sha1)) return rec.sha1;
     const hash = await sha1Hex(rec.bytes);
@@ -3588,103 +3707,149 @@ const cloud = {
     return hash;
   },
   metaOf(rec) { const m = {}; for (const k of META_KEYS) if (rec[k] != null) m[k] = rec[k]; return m; },
-  async upload(rec) {
-    const hash = await this.romHash(rec);
-    await api('/api/roms/' + hash, { method: 'PUT', body: rec.bytes, headers: { 'Content-Type': 'application/octet-stream', 'X-Rom-Name': encodeURIComponent(rec.name) } });
-    const meta = this.metaOf(rec);
-    if (Object.keys(meta).length) await api('/api/roms/' + hash, { method: 'PATCH', body: meta });
-    unlockTrophy('backup');
-    return hash;
-  },
-  async backupRom(name) {
-    if (!signedIn() || !serverReady() || !this.auto()) return;
-    const rec = await dbOp('readonly', s => s.get(name));
-    if (!rec) return;
-    try { await this.upload(rec); refreshAccountUsage(); }
-    catch (e) { toast('Couldn’t back up ' + displayName(rec) + ': ' + errMsg(e), 'error', 'backup'); }
-  },
-  pushMetaSoon(name) {
-    if (!signedIn() || !serverReady()) return;
-    clearTimeout(this.timers['meta:' + name]);
-    this.timers['meta:' + name] = setTimeout(async () => {
-      try {
-        const rec = await dbOp('readonly', s => s.get(name)); if (!rec) return;
-        const hash = await this.romHash(rec);
-        await api('/api/roms/' + hash, { method: 'PATCH', body: this.metaOf(rec) }).catch(e => { if (e.status === 404 && this.auto()) return this.upload(rec); throw e; });
-      } catch (e) { toast('Couldn’t back up game details: ' + errMsg(e), 'error', 'backup'); }
-    }, 1500);
-  },
+  backupRom() { if (this.auto()) this.later('rom', 3000); },
+  pushMetaSoon() { this.later('meta', 5000); },
   async removeRom(rec) {
-    if (!signedIn() || !serverReady()) return;
+    if (!signedIn()) return;
     const hash = rec.sha1 && HASH40.test(rec.sha1) ? rec.sha1 : await sha1Hex(rec.bytes);
-    try { await api('/api/roms/' + hash, { method: 'DELETE' }); refreshAccountUsage(); }
-    catch (e) { const p = pref.json('cloudDeletes', []); if (!p.includes(hash)) p.push(hash); pref.setJson('cloudDeletes', p); }
+    const p = pref.json('cloudDeletes', []); if (!p.includes(hash)) p.push(hash); pref.setJson('cloudDeletes', p);
+    this.later('rom', 3000);
   },
-  // Full two-way sync: everything local goes up, everything in the account comes down.
+  // Two-way sync with the GitHub repository.
   async sync({ quiet = false } = {}) {
-    if (!signedIn() || !serverReady() || this.busy) return;
+    if (!ghReady()) return;
+    if (this.busy) { this.again = true; return; }
     this.busy = true; this.setState('busy'); this.error = null; renderBackupStatus();
     let up = 0, down = 0;
+    const tree = new Map();
     try {
-      for (const hash of pref.json('cloudDeletes', [])) await api('/api/roms/' + hash, { method: 'DELETE' }).catch(() => {});
-      pref.setJson('cloudDeletes', []);
-      const remote = await api('/api/sync');
-      // achievements + play time: union / max on both sides
-      mergeLocalAch(remote.achievements); pref.setJson('achievements', achData);
-      for (const [k, g] of Object.entries((remote.stats && remote.stats.games) || {})) {
-        const l = stats.games[k] || (stats.games[k] = { title: g.title, playMs: 0, launches: 0, lastPlayed: 0 });
-        l.playMs = Math.max(l.playMs || 0, g.playMs || 0); l.launches = Math.max(l.launches || 0, g.launches || 0); l.lastPlayed = Math.max(l.lastPlayed || 0, g.lastPlayed || 0); if (!l.title) l.title = g.title;
-      }
-      saveStats();
-      await Promise.all([this.pushAchievements(), this.pushStats()]);
+      const key = await loadDek();
+      if (hasPw() && !key) throw new Error(LOCKED);
+      for (const [p, sha] of await ghTree()) tree.set(p, sha);
+      // account.json: who owns the backup, and the wrapped key
+      let racc = null;
+      if (tree.has(P_ACC)) racc = JSON.parse(td.decode(await ghGet(P_ACC)));
+      if (racc && racc.username && racc.username.toLowerCase() !== account.profile.username.toLowerCase())
+        throw new Error(account.gh.repo + ' holds the backup of @' + racc.username + '. Connect a different repository.');
+      if (racc && racc.keys && account.keys && racc.keys.at > (account.keys.at || 0)) { account.keys = racc.keys; saveAccount(); } // password changed on another device
+      if (racc && racc.keys && !account.keys) throw new Error('This backup is encrypted. Sign out, then restore it with your password.');
+      const remote = tree.has(P_DATA) ? await unsealJson(await ghGet(P_DATA)) : null;
+      // profile: the newest edit wins
+      if (remote && remote.profile && (remote.profile.updated || 0) > (account.profile.updated || 0)) { account.profile = { ...remote.profile }; saveAccount(); npFillName(); }
+      // trophies and play time: union / max
+      if (remote) mergeRemoteProgress(remote);
       // ROMs and their details
+      const deletes = new Set(pref.json('cloudDeletes', []));
+      const rroms = (remote && remote.roms) || {};
       const local = await dbOp('readonly', s => s.getAll());
-      const remoteBy = new Map((remote.roms || []).map(r => [r.hash, r]));
-      const localHashes = new Set();
-      for (const rec of local) {
-        const hash = await this.romHash(rec); localHashes.add(hash);
-        const r = remoteBy.get(hash);
-        if (!r) { if (this.auto()) { await this.upload(rec); up++; } continue; }
-        if ((rec.metaAt || 0) > (r.updated || 0) + 1000) await api('/api/roms/' + hash, { method: 'PATCH', body: this.metaOf(rec) });
-        else if ((r.updated || 0) > (rec.metaAt || 0) + 1000 && r.meta) {
-          const patch = { metaAt: r.updated }; for (const k of META_KEYS) patch[k] = r.meta[k] != null ? r.meta[k] : null;
-          await dbOp('readwrite', s => { const g = s.get(rec.name); g.onsuccess = () => { if (g.result) s.put({ ...g.result, ...patch }); }; });
+      const localBy = new Map();
+      for (const rec of local) localBy.set(await this.romHash(rec), rec);
+      const out = {};
+      for (const [hash, rec] of localBy) {
+        const r = rroms[hash], p = romPath(hash);
+        if (!r || !tree.has(p) || !!r.enc !== !!key) {
+          if (!r && !this.auto()) continue;
+          await ghPut(p, await seal(new Uint8Array(rec.bytes)), tree.get(p), 'Back up ' + displayName(rec), tree);
+          if (!r) up++;
+          out[hash] = { name: rec.name, added: rec.savedAt || Date.now(), size: rec.bytes.byteLength, enc: !!key, metaAt: rec.metaAt || 0, meta: this.metaOf(rec) };
+          continue;
         }
+        if ((r.metaAt || 0) > (rec.metaAt || 0) + 1000 && r.meta) {
+          const patch = { metaAt: r.metaAt }; for (const k of META_KEYS) patch[k] = r.meta[k] != null ? r.meta[k] : undefined;
+          await dbOp('readwrite', s => { const g = s.get(rec.name); g.onsuccess = () => { if (g.result) s.put({ ...g.result, ...patch }); }; });
+          out[hash] = r;
+        } else out[hash] = { ...r, name: rec.name, metaAt: rec.metaAt || 0, meta: this.metaOf(rec) };
       }
-      for (const r of remote.roms || []) {
-        if (localHashes.has(r.hash)) continue;
-        const res = await api('/api/roms/' + r.hash, { raw: true });
-        const buf = await res.arrayBuffer();
-        if (await sha1Hex(buf) !== r.hash) continue;
-        let name = r.name, n = 2;
+      for (const [hash, r] of Object.entries(rroms)) {
+        if (out[hash] || localBy.has(hash) || deletes.has(hash)) continue;
+        const p = romPath(hash); if (!tree.has(p)) continue;
+        const bytes = await unseal(await ghGet(p));
+        if (await sha1Hex(bytes) !== hash) continue;
+        let name = r.name || hash + '.nes', n = 2;
         while (local.some(x => sameRom(x.name, name))) name = stripExt(r.name) + ' (' + n++ + ').nes';
-        const rec = { name, bytes: buf, savedAt: r.added || Date.now(), sha1: r.hash, metaAt: r.updated || 0 };
+        const rec = { name, bytes: bytes.buffer, savedAt: r.added || Date.now(), sha1: hash, metaAt: r.metaAt || 0 };
         for (const k of META_KEYS) if (r.meta && r.meta[k] != null) rec[k] = r.meta[k];
         await dbOp('readwrite', s => s.put(rec));
-        local.push(rec); down++;
+        local.push(rec); out[hash] = r; down++;
       }
+      const data = { format: 'chimiNES-data', v: 1, enc: !!key, profile: account.profile, achievements: achData, stats: { games: stats.games, saves: stats.saves || 0 }, roms: out };
+      if (!remote || JSON.stringify(remote) !== JSON.stringify(data)) await ghPut(P_DATA, await sealJson(data), tree.get(P_DATA), 'Update chimiNES backup', tree);
+      const acc = { format: 'chimiNES-account', v: 1, username: account.profile.username, keys: account.keys || null };
+      if (!racc || JSON.stringify(racc) !== JSON.stringify(acc)) await ghPut(P_ACC, te.encode(JSON.stringify(acc, null, 2)), tree.get(P_ACC), 'Update chimiNES account', tree);
+      // files of games that are no longer in the backup
+      for (const [p, sha] of [...tree]) if (p.startsWith(ROM_DIR) && !out[p.slice(ROM_DIR.length, -4)]) await ghDel(p, sha, 'Remove a game from the backup', tree);
+      pref.setJson('cloudDeletes', []);
+      if (up) unlockTrophy('backup');
       this.lastSync = Date.now(); pref.set('lastSync', this.lastSync);
-      await refreshData();
+      account.usage = { roms: Object.keys(out).length, bytes: Object.values(out).reduce((s, r) => s + (r.size || 0), 0) }; saveAccount();
+      if (down) await refreshData();
       if (view === 'trophies') renderTrophies();
-      refreshAccountUsage();
       if (!quiet || up || down) toast('Backup synced' + (up ? ' · ' + up + ' game' + (up === 1 ? '' : 's') + ' backed up' : '') + (down ? ' · ' + down + ' restored' : ''), 'ok', 'sync');
       this.setState('');
     } catch (e) {
-      this.error = errMsg(e); this.setState(e.status === 401 ? '' : 'error');
+      this.error = errMsg(e); this.setState('error');
       if (!quiet) toast('Backup sync failed: ' + errMsg(e), 'error', 'sync');
-    } finally { this.busy = false; renderBackupStatus(); }
+    } finally {
+      this.busy = false; renderBackupStatus();
+      if (this.again) { this.again = false; setTimeout(() => this.sync({ quiet: true }), 1000); }
+    }
   }
 };
-const HASH40 = /^[0-9a-f]{40}$/;
 function mergeLocalAch(remote) {
   let changed = false;
   for (const [id, ts] of Object.entries((remote && remote.chimi) || {})) if (!achData.chimi[id] || achData.chimi[id] > ts) { achData.chimi[id] = ts; changed = true; }
   for (const [id, r] of Object.entries((remote && remote.ra) || {})) if (!achData.ra[id]) { achData.ra[id] = r; changed = true; }
   return changed;
 }
-async function refreshAccountUsage() {
-  if (!signedIn()) return;
-  try { const me = await api('/api/me'); Object.assign(account, me); saveAccount(); renderBackupStatus(); } catch (_) {}
+function mergeRemoteProgress(remote) {
+  if (mergeLocalAch(remote.achievements)) pref.setJson('achievements', achData);
+  for (const [k, g] of Object.entries((remote.stats && remote.stats.games) || {})) {
+    const l = stats.games[k] || (stats.games[k] = { title: g.title, playMs: 0, launches: 0, lastPlayed: 0 });
+    l.playMs = Math.max(l.playMs || 0, g.playMs || 0); l.launches = Math.max(l.launches || 0, g.launches || 0); l.lastPlayed = Math.max(l.lastPlayed || 0, g.lastPlayed || 0); if (!l.title) l.title = g.title;
+  }
+  stats.saves = Math.max(stats.saves || 0, (remote.stats && remote.stats.saves) || 0);
+  saveStats();
+}
+
+/* ---------------- Backup files ---------------- */
+async function exportBackup() {
+  const key = await loadDek();
+  if (hasPw() && !key) throw new Error(LOCKED);
+  const local = await dbOp('readonly', s => s.getAll());
+  const roms = [];
+  for (const rec of local) roms.push({ sha1: await cloud.romHash(rec), name: rec.name, added: rec.savedAt || 0, metaAt: rec.metaAt || 0, meta: cloud.metaOf(rec), b64: bytesToB64(new Uint8Array(rec.bytes)) });
+  const payload = { profile: account.profile, achievements: achData, stats: { games: stats.games, saves: stats.saves || 0 }, roms };
+  const file = { format: 'chimiNES-backup', v: 1, username: account.profile.username, created: Date.now(), keys: account.keys || null, data: bytesToB64(await sealJson(payload)) };
+  const blob = new Blob([JSON.stringify(file)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: 'chimiNES-' + account.profile.username + '-' + new Date().toISOString().slice(0, 10) + '.chimines.json' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  account.exportedAt = Date.now(); saveAccount();
+  if (roms.length) unlockTrophy('backup');
+  return roms.length;
+}
+async function readBackupFile(file) {
+  let f; try { f = JSON.parse(await file.text()); } catch (_) { throw new Error('That isn’t a chimiNES backup file.'); }
+  if (!f || f.format !== 'chimiNES-backup' || typeof f.data !== 'string') throw new Error('That isn’t a chimiNES backup file.');
+  return f;
+}
+// Adds a backup's games, trophies and play time to this browser (nothing local is removed).
+async function applyBackupPayload(payload) {
+  mergeRemoteProgress(payload);
+  const local = await dbOp('readonly', s => s.getAll());
+  const have = new Set(); for (const rec of local) have.add(await cloud.romHash(rec));
+  let added = 0;
+  for (const r of payload.roms || []) {
+    if (have.has(r.sha1)) continue;
+    const bytes = b64ToBytes(r.b64);
+    if (await sha1Hex(bytes) !== r.sha1) continue;
+    let name = r.name || r.sha1 + '.nes', n = 2;
+    while (local.some(x => sameRom(x.name, name))) name = stripExt(r.name) + ' (' + n++ + ').nes';
+    const rec = { name, bytes: bytes.buffer, savedAt: r.added || Date.now(), sha1: r.sha1, metaAt: r.metaAt || 0 };
+    for (const k of META_KEYS) if (r.meta && r.meta[k] != null) rec[k] = r.meta[k];
+    await dbOp('readwrite', s => s.put(rec)); local.push(rec); have.add(r.sha1); added++;
+  }
+  await refreshData();
+  return added;
 }
 
 /* ------------------------------------------------------------------
@@ -3692,20 +3857,18 @@ async function refreshAccountUsage() {
    ------------------------------------------------------------------ */
 const accountDialog = $('accountDialog');
 let accMode = 'create', accDraftAvatar = undefined, avatarTarget = null;
-$('serverUrl').value = pref.get('serverUrl', '');
-$('serverUrl').addEventListener('change', () => {
-  const v = $('serverUrl').value.trim();
-  if (v && !/^https?:\/\//.test(v)) { toast('The server URL should start with https://', 'error'); return; }
-  pref.set('serverUrl', v); publicProfiles.clear(); toast(v ? 'Server saved' : 'Using the built-in server', 'ok');
-  renderAccountDialog();
+$('wispUrl').value = pref.get('wispUrl', '');
+$('wispUrl').addEventListener('change', () => {
+  const v = $('wispUrl').value.trim();
+  if (v && !/^wss?:\/\//.test(v)) { toast('The Wisp server URL should start with wss://', 'error'); return; }
+  pref.set('wispUrl', v); toast(v ? 'Wisp server saved' : 'Using the default Wisp server', 'ok');
+  if (raOn() && romLoaded) raStartGame(currentName);
 });
 function openAccount(mode) {
   if (mode) accMode = mode;
   accDraftAvatar = undefined;
-  renderAccountDialog();
   releaseAllInput();
-  if (!accountDialog.open) accountDialog.showModal();
-  if (signedIn()) refreshAccountUsage();
+  loadDek().catch(() => {}).then(() => { renderAccountDialog(); if (!accountDialog.open) accountDialog.showModal(); });
 }
 $('accountBtn').addEventListener('click', () => openAccount());
 $('accClose').addEventListener('click', () => accountDialog.close());
@@ -3758,35 +3921,12 @@ function renderAccountDialog() {
   const body = $('accBody');
   const err = h('p', { class: 'acc-err', role: 'alert' });
   const fail = e => { err.textContent = errMsg(e); sfx.play('error', { gesture: false }); };
-  if (!serverReady()) {
-    $('accTitle').textContent = 'Account';
-    body.replaceChildren(h('p', { class: 'note', style: 'margin:0 0 8px;font-size:14px' }, 'Accounts are optional. With one you get a profile, a cloud backup of your games and trophies, and your name in netplay.'),
-      h('p', { class: 'acc-err' }, NO_SERVER));
-    accountDialog.querySelector('details.adv').open = true;
-    return;
-  }
   if (signedIn()) { renderProfilePane(body, err, fail); return; }
-  $('accTitle').textContent = accMode === 'signin' ? 'Sign in' : 'Create an account';
+  $('accTitle').textContent = accMode === 'signin' ? 'Restore an account' : 'Create an account';
   const tabs = h('div', { class: 'seg acc-tabs', role: 'tablist' },
     h('button', { type: 'button', role: 'tab', 'aria-selected': String(accMode === 'create'), onclick: () => { accMode = 'create'; renderAccountDialog(); } }, 'Create account'),
-    h('button', { type: 'button', role: 'tab', 'aria-selected': String(accMode === 'signin'), onclick: () => { accMode = 'signin'; renderAccountDialog(); } }, 'Sign in'));
-  if (accMode === 'signin') {
-    const user = h('input', { autocomplete: 'username', maxlength: 20, required: true, spellcheck: 'false' });
-    const pass = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200, required: true });
-    const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Sign in');
-    const form = h('form', { novalidate: true }, err, fieldEl('Username', user), fieldEl('Password', pass), btn);
-    form.addEventListener('submit', busyBtn(btn, async e => {
-      e.preventDefault(); err.textContent = '';
-      if (!user.value.trim() || !pass.value) { fail(new Error('Enter your username and password.')); return; }
-      try {
-        const r = await api('/api/login', { method: 'POST', body: { username: user.value.trim(), password: pass.value }, auth: false });
-        await signedInAs(r, 'Welcome back, ' + r.profile.displayName + '!');
-      } catch (e2) { fail(e2); }
-    }));
-    body.replaceChildren(tabs, form);
-    setTimeout(() => user.focus(), 30);
-    return;
-  }
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(accMode === 'signin'), onclick: () => { accMode = 'signin'; renderAccountDialog(); } }, 'Restore'));
+  if (accMode === 'signin') { renderRestorePane(body, tabs, err, fail); return; }
   // Create
   const user = h('input', { autocomplete: 'username', maxlength: 20, spellcheck: 'false', placeholder: 'letters, numbers, _' });
   const disp = h('input', { autocomplete: 'nickname', maxlength: 40, placeholder: 'Shown to other players' });
@@ -3803,7 +3943,7 @@ function renderAccountDialog() {
     h('div', { class: 'field-row' }, fieldEl('Username', user), fieldEl('Colour', color)),
     fieldEl('Display name', disp),
     h('div', { class: 'field-row', style: 'grid-template-columns:1fr 1fr' }, fieldEl('Password', pass), fieldEl('Confirm password', pass2)),
-    h('p', { class: 'hint', style: 'margin:-6px 2px 14px' }, 'The password is optional. Without one, the account (and its backup) belongs to this browser only. Add one any time to sign in on other devices.'),
+    h('p', { class: 'hint', style: 'margin:-6px 2px 14px' }, 'The password is optional. It encrypts your backups, and you need it to restore the account on another device. It can’t be recovered if you forget it.'),
     btn);
   form.addEventListener('submit', busyBtn(btn, async e => {
     e.preventDefault(); err.textContent = '';
@@ -3812,26 +3952,79 @@ function renderAccountDialog() {
     if (pass.value && pass.value.length < 6) { fail(new Error('Passwords need at least 6 characters.')); pass.focus(); return; }
     if (pass.value !== pass2.value) { fail(new Error('The two passwords don’t match.')); pass2.focus(); return; }
     try {
-      const r = await api('/api/register', { method: 'POST', auth: false, body: { username: u, displayName: disp.value.trim(), color: color.value, avatar: accDraftAvatar || null, password: pass.value || undefined } });
-      unlockTrophy('account'); if (r.profile.avatar) unlockTrophy('avatar'); if (r.hasPassword) unlockTrophy('password');
-      await signedInAs(r, 'Account created. Hi, ' + r.profile.displayName + '!');
+      const now = Date.now();
+      account.profile = { username: u, displayName: disp.value.trim() || u, color: color.value, avatar: accDraftAvatar || null, bio: '', created: now, updated: now };
+      if (pass.value) { const raw = crypto.getRandomValues(new Uint8Array(32)); account.keys = await wrapKey(pass.value, raw); await setDek(raw); }
+      saveAccount(); accDraftAvatar = undefined;
+      unlockTrophy('account'); if (account.profile.avatar) unlockTrophy('avatar'); if (hasPw()) unlockTrophy('password');
+      toast('Account created. Hi, ' + account.profile.displayName + '!', 'ok', 'acct');
+      renderAccountDialog(); npFillName();
     } catch (e2) { fail(e2); }
   }));
-  body.replaceChildren(tabs, h('p', { class: 'note', style: 'margin:0 0 14px;font-size:13px' }, 'Accounts are optional. You get a profile for netplay, and your games, game details, trophies and play time are backed up to it automatically.'), form);
+  body.replaceChildren(tabs, h('p', { class: 'note', style: 'margin:0 0 14px;font-size:13px' }, 'Accounts are optional and live in this browser. You get a profile for netplay, and you can back up your games, game details, trophies and play time to your own GitHub or to a file.'), form);
 }
-async function signedInAs(r, msg) {
-  Object.assign(account, { token: r.token, profile: r.profile, hasPassword: r.hasPassword, usage: r.usage }); saveAccount();
-  accDraftAvatar = undefined;
-  toast(msg, 'ok', 'acct');
-  renderAccountDialog();
-  npFillName();
-  await cloud.sync({ quiet: true });
+function ghTokenHint() {
+  return h('small', { class: 'hint', style: 'margin:0' }, 'A ', h('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noopener noreferrer' }, 'fine-grained token'),
+    ' with Contents: Read and write on the backup repository (create the private repository first), or a ', h('a', { href: 'https://github.com/settings/tokens/new?scopes=repo&description=chimiNES%20backup', target: '_blank', rel: 'noopener noreferrer' }, 'classic token'),
+    ' with the repo scope. It’s kept only in this browser and sent only to GitHub.');
+}
+function renderRestorePane(body, tabs, err, fail) {
+  const src = pref.get('restoreFrom', 'github');
+  const pick = h('div', { class: 'seg', role: 'radiogroup', style: 'margin-bottom:14px' },
+    ...[['github', 'From GitHub'], ['file', 'From a backup file']].map(([k, label]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(src === k), 'aria-selected': String(src === k), onclick: () => { pref.set('restoreFrom', k); renderAccountDialog(); } }, label)));
+  const pass = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200, placeholder: 'Only if the account has one' });
+  const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Restore account');
+  const finish = async (acc, keys, payloadFn, gh) => {
+    let raw = null;
+    if (keys) { if (!pass.value) { pass.focus(); throw new Error('This account has a password. Enter it to unlock the backup.'); } raw = await unwrapKey(keys, pass.value); }
+    const key = raw ? await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']) : null;
+    const payload = await payloadFn(key);
+    if (!payload || !payload.profile) throw new Error('The backup is missing its profile.');
+    account.profile = payload.profile; account.keys = keys || null; account.gh = gh || null; account.exportedAt = 0;
+    await setDek(raw); saveAccount();
+    return payload;
+  };
+  if (src === 'file') {
+    const fileIn = h('input', { type: 'file', accept: '.json,application/json' });
+    const form = h('form', { novalidate: true }, err, fieldEl('Backup file', fileIn, 'A .chimines.json file from Account → Download backup.'), fieldEl('Account password', pass), btn);
+    form.addEventListener('submit', busyBtn(btn, async e => {
+      e.preventDefault(); err.textContent = '';
+      try {
+        const f = fileIn.files && fileIn.files[0]; if (!f) throw new Error('Choose a backup file.');
+        const file = await readBackupFile(f);
+        const payload = await finish(file, file.keys, key => unsealJson(b64ToBytes(file.data), key));
+        const added = await applyBackupPayload(payload);
+        toast('Welcome back, ' + account.profile.displayName + '! ' + added + ' game' + (added === 1 ? '' : 's') + ' restored.', 'ok', 'acct');
+        renderAccountDialog(); npFillName(); if (view === 'trophies') renderTrophies();
+      } catch (e2) { fail(e2); }
+    }));
+    body.replaceChildren(tabs, pick, form);
+    return;
+  }
+  const token = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'github_pat_… or ghp_…' });
+  const repo = h('input', { autocomplete: 'off', spellcheck: 'false', value: 'chimines-backup' });
+  const form = h('form', { novalidate: true }, err, fieldEl('GitHub token', token, ghTokenHint()), fieldEl('Backup repository', repo), fieldEl('Account password', pass), btn);
+  form.addEventListener('submit', busyBtn(btn, async e => {
+    e.preventDefault(); err.textContent = '';
+    try {
+      const g = await ghConnect(token.value, repo.value);
+      const acc = await ghReadAccount(g);
+      if (!acc) throw new Error('There’s no chimiNES backup in ' + g.repo + ' yet. Create an account here, then connect this repository to back it up.');
+      await finish(acc, acc.keys, async key => unsealJson(await ghGet(P_DATA, g), key), g);
+      toast('Welcome back, ' + account.profile.displayName + '! Restoring your games…', 'ok', 'acct');
+      renderAccountDialog(); npFillName();
+      await cloud.sync({ quiet: true });
+      if (view === 'trophies') renderTrophies();
+    } catch (e2) { fail(e2); }
+  }));
+  body.replaceChildren(tabs, pick, form);
+  setTimeout(() => token.focus(), 30);
 }
 function renderBackupStatus() {
   const el = document.getElementById('accBackup'); if (!el) return;
   const u = account.usage || { roms: 0, bytes: 0 };
   el.textContent = cloud.busy ? 'Syncing…' : cloud.error ? 'Last sync failed: ' + cloud.error
-    : u.roms + ' game' + (u.roms === 1 ? '' : 's') + ' (' + fmtBytes(u.bytes || 0) + ') backed up' + (cloud.lastSync ? ' · synced ' + ago(cloud.lastSync) : '');
+    : cloud.lastSync ? u.roms + ' game' + (u.roms === 1 ? '' : 's') + ' (' + fmtBytes(u.bytes || 0) + ') backed up · synced ' + ago(cloud.lastSync) : 'Not synced yet';
 }
 function renderProfilePane(body, err, fail) {
   const p = account.profile;
@@ -3842,10 +4035,75 @@ function renderProfilePane(body, err, fail) {
     h('h3', {}, p.displayName), h('div', { class: 'handle' }, '@' + p.username),
     p.bio ? h('p', { class: 'bio' }, p.bio) : null));
   const chips = h('div', { class: 'acc-stats' },
-    h('span', { class: 'chip' }, svgIcon('trophy'), ' ' + unlocked + ' trophies'),
+    h('span', { class: 'chip' }, svgIcon('trophy'), ' ' + unlocked + (unlocked === 1 ? ' trophy' : ' trophies')),
     raPts ? h('span', { class: 'chip' }, raPts + ' RA points') : null,
     h('span', { class: 'chip' }, fmtTime(totalPlayMs()) + ' played'),
-    h('span', { class: 'chip' }, account.hasPassword ? '\u{1F512} Password set' : 'No password'));
+    h('span', { class: 'chip' }, hasPw() ? '\u{1F512} Encrypted backups' : 'No password'));
+
+  // Unlock (the key is missing from this browser's storage)
+  let unlock = null;
+  if (hasPw() && !dek) {
+    const pw = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200 });
+    const ub = h('button', { class: 'btn btn-primary', type: 'submit' }, svgIcon('lock'), 'Unlock');
+    unlock = h('form', { novalidate: true, class: 'acc-section' }, h('span', { class: 'flabel' }, 'Unlock backups'),
+      h('p', { class: 'hint', style: 'margin:0 0 12px' }, 'This browser no longer has your backup key. Enter your password to unlock backups.'), fieldEl('Password', pw), ub);
+    unlock.addEventListener('submit', busyBtn(ub, async e => {
+      e.preventDefault(); err.textContent = '';
+      try { await setDek(await unwrapKey(account.keys, pw.value)); toast('Backups unlocked', 'ok', 'acct'); renderAccountDialog(); cloud.sync({ quiet: true }); } catch (e2) { fail(e2); }
+    }));
+  }
+
+  // Backup
+  const backup = h('div', { class: 'acc-section' }, h('span', { class: 'flabel' }, 'Backup'));
+  const fileBtn = h('button', { class: 'btn btn-sm', type: 'button' }, svgIcon('save'), 'Download backup file');
+  fileBtn.addEventListener('click', busyBtn(fileBtn, async () => {
+    err.textContent = '';
+    try { const n = await exportBackup(); toast('Backup file downloaded (' + n + ' game' + (n === 1 ? '' : 's') + (hasPw() ? ', encrypted' : '') + ')', 'ok', 'acct'); renderAccountDialog(); }
+    catch (e2) { fail(e2); }
+  }));
+  if (ghReady()) {
+    const auto = h('input', { type: 'checkbox', class: 'switch', id: 'cloudAutoToggle', checked: cloud.auto() });
+    auto.addEventListener('change', () => { pref.set('cloudAuto', auto.checked ? '1' : '0'); if (auto.checked) cloud.sync(); });
+    const syncBtn = h('button', { class: 'btn btn-sm', type: 'button' }, svgIcon('cloud'), 'Sync now');
+    syncBtn.addEventListener('click', busyBtn(syncBtn, () => cloud.sync()));
+    const disc = h('button', { class: 'btn btn-sm btn-ghost', type: 'button' }, 'Disconnect');
+    disc.addEventListener('click', () => {
+      if (!confirm('Stop backing up to ' + account.gh.repo + '? Files already there stay in the repository.')) return;
+      account.gh = null; saveAccount(); cloud.lastSync = 0; pref.set('lastSync', 0); renderAccountDialog();
+    });
+    backup.append(h('div', { class: 'group' },
+      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'GitHub', h('span', { class: 'desc' }, h('a', { href: 'https://github.com/' + account.gh.repo, target: '_blank', rel: 'noopener noreferrer' }, account.gh.repo), hasPw() ? ' · encrypted with your password' : ' · private repository')), disc),
+      h('div', { class: 'row' }, h('label', { for: 'cloudAutoToggle' }, 'Back up games automatically', h('span', { class: 'desc' }, 'ROMs, game details and cover art. Trophies and play time always sync.')), auto),
+      h('div', { class: 'row' }, h('span', { class: 'lbl', id: 'accBackup', style: 'color:var(--muted);font-size:13px' }), syncBtn)),
+      h('div', { class: 'inline-actions', style: 'margin-top:10px' }, fileBtn));
+  } else {
+    const token = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'github_pat_… or ghp_…' });
+    const repo = h('input', { autocomplete: 'off', spellcheck: 'false', value: 'chimines-backup' });
+    const conn = h('button', { class: 'btn btn-primary', type: 'submit' }, svgIcon('cloud'), 'Connect GitHub');
+    const form = h('form', { novalidate: true },
+      h('p', { class: 'hint', style: 'margin:0 0 12px' }, 'Back up automatically to a private repository in your own GitHub account. There’s no chimiNES server: your data goes straight from this browser to GitHub' + (hasPw() ? ', encrypted with your password.' : '. Set a password below to encrypt it.')),
+      fieldEl('GitHub token', token, ghTokenHint()), fieldEl('Backup repository', repo), h('div', { class: 'inline-actions' }, conn, fileBtn),
+      account.exportedAt ? h('p', { class: 'hint', style: 'margin:10px 0 0' }, 'Last backup file: ' + ago(account.exportedAt)) : null);
+    form.addEventListener('submit', busyBtn(conn, async e => {
+      e.preventDefault(); err.textContent = '';
+      try {
+        if (hasPw() && !(await loadDek())) throw new Error(LOCKED);
+        const g = await ghConnect(token.value, repo.value);
+        const acc = await ghReadAccount(g);
+        if (acc && acc.username && acc.username.toLowerCase() !== p.username.toLowerCase()) throw new Error(g.repo + ' already holds the backup of @' + acc.username + '. Use a different repository.');
+        if (acc && acc.keys && !hasPw()) throw new Error(g.repo + ' holds an encrypted backup of this account. Sign out and restore it with your password instead.');
+        if (acc && acc.keys && hasPw() && acc.keys.wrapped !== account.keys.wrapped) {
+          // Same account: check the key matches by opening the remote data with ours.
+          await unsealJson(await ghGet(P_DATA, g)).catch(() => { throw new Error(g.repo + ' holds a backup made with a different key. Use a different repository.'); });
+        }
+        account.gh = g; saveAccount();
+        toast('Connected to ' + g.repo + '. Backing up…', 'ok', 'acct');
+        renderAccountDialog();
+        await cloud.sync();
+      } catch (e2) { fail(e2); }
+    }));
+    backup.append(form);
+  }
 
   // Profile
   const disp = h('input', { maxlength: 40, value: p.displayName || '' });
@@ -3857,70 +4115,63 @@ function renderProfilePane(body, err, fail) {
     h('div', { class: 'field-row' }, fieldEl('Display name', disp), fieldEl('Colour', color)), fieldEl('About you', bio), saveBtn);
   profForm.addEventListener('submit', busyBtn(saveBtn, async e => {
     e.preventDefault(); err.textContent = '';
-    const patch = { displayName: disp.value.trim(), bio: bio.value.trim(), color: color.value };
-    if (accDraftAvatar !== undefined) patch.avatar = accDraftAvatar;
-    try {
-      const me = await api('/api/me', { method: 'PATCH', body: patch });
-      Object.assign(account, me); saveAccount(); accDraftAvatar = undefined;
-      if (me.profile.avatar) unlockTrophy('avatar');
-      publicProfiles.delete(p.username.toLowerCase());
-      toast('Profile saved', 'ok', 'acct'); renderAccountDialog(); npFillName(); npRenderPeers();
-    } catch (e2) { fail(e2); }
+    const next = { ...p, displayName: disp.value.trim().slice(0, 40) || p.username, bio: bio.value.trim().slice(0, 300), color: /^#[0-9a-f]{6}$/i.test(color.value) ? color.value : p.color, updated: Date.now() };
+    if (accDraftAvatar !== undefined) next.avatar = accDraftAvatar;
+    account.profile = next; saveAccount(); accDraftAvatar = undefined;
+    if (next.avatar) unlockTrophy('avatar');
+    toast('Profile saved', 'ok', 'acct'); renderAccountDialog(); npFillName(); npAnnounceProfile();
+    cloud.later('profile', 2000);
   }));
 
   // Password
   const cur = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200 });
   const np1 = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 200 });
   const np2 = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 200 });
-  const pwBtn = h('button', { class: 'btn', type: 'submit' }, svgIcon('lock'), account.hasPassword ? 'Change password' : 'Set password');
+  const pwBtn = h('button', { class: 'btn', type: 'submit' }, svgIcon('lock'), hasPw() ? 'Change password' : 'Set password');
   const pwForm = h('form', { novalidate: true, class: 'acc-section' }, h('span', { class: 'flabel' }, 'Password'),
-    account.hasPassword ? fieldEl('Current password', cur) : h('p', { class: 'hint', style: 'margin:0 0 12px' }, 'This account has no password, so it only works in this browser. Set one to sign in on other devices (and to keep your backup if this browser’s data is cleared).'),
+    hasPw() ? fieldEl('Current password', cur) : h('p', { class: 'hint', style: 'margin:0 0 12px' }, 'Set a password to encrypt your backups. You’ll need it to restore this account on another device, and it can’t be recovered if you forget it.' + (ghReady() ? ' Your games are re-uploaded encrypted; older unencrypted copies stay in the repository’s history.' : '')),
     h('div', { class: 'field-row', style: 'grid-template-columns:1fr 1fr' }, fieldEl('New password', np1), fieldEl('Confirm', np2)), pwBtn);
   pwForm.addEventListener('submit', busyBtn(pwBtn, async e => {
     e.preventDefault(); err.textContent = '';
     if (np1.value.length < 6) { fail(new Error('Passwords need at least 6 characters.')); np1.focus(); return; }
     if (np1.value !== np2.value) { fail(new Error('The two passwords don’t match.')); np2.focus(); return; }
     try {
-      const had = account.hasPassword;
-      const me = await api('/api/me/password', { method: 'POST', body: { current: cur.value, password: np1.value } });
-      Object.assign(account, me); saveAccount(); unlockTrophy('password');
-      toast(had ? 'Password changed. Other browsers were signed out.' : 'Password set. You can now sign in on other devices.', 'ok', 'acct'); renderAccountDialog();
+      const had = hasPw();
+      let raw;
+      if (had) raw = await unwrapKey(account.keys, cur.value);
+      else raw = crypto.getRandomValues(new Uint8Array(32));
+      account.keys = await wrapKey(np1.value, raw); await setDek(raw); saveAccount(); unlockTrophy('password');
+      toast(had ? 'Password changed' : 'Password set. Your backups are now encrypted.', 'ok', 'acct'); renderAccountDialog();
+      if (ghReady()) cloud.sync({ quiet: true });
     } catch (e2) { fail(e2); }
   }));
 
-  // Backup
-  const auto = h('input', { type: 'checkbox', class: 'switch', id: 'cloudAutoToggle', checked: cloud.auto() });
-  auto.addEventListener('change', () => { pref.set('cloudAuto', auto.checked ? '1' : '0'); if (auto.checked) cloud.sync(); });
-  const syncBtn = h('button', { class: 'btn btn-sm', type: 'button' }, svgIcon('cloud'), 'Sync now');
-  syncBtn.addEventListener('click', busyBtn(syncBtn, () => cloud.sync()));
-  const backup = h('div', { class: 'acc-section' }, h('span', { class: 'flabel' }, 'Backup'),
-    h('div', { class: 'group' },
-      h('div', { class: 'row' }, h('label', { for: 'cloudAutoToggle' }, 'Back up games automatically', h('span', { class: 'desc' }, 'ROMs, game details and cover art. Trophies and play time always sync.')), auto),
-      h('div', { class: 'row' }, h('span', { class: 'lbl', id: 'accBackup', style: 'color:var(--muted);font-size:13px' }), syncBtn)));
-
-  // Danger zone
+  // Sign out / delete
   const out = h('button', { class: 'btn', type: 'button' }, 'Sign out');
-  out.addEventListener('click', busyBtn(out, async () => {
-    try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
-    if (!account.hasPassword && !confirm('This account has no password. If you sign out, you can’t sign back in to it. Sign out anyway?')) return;
-    Object.assign(account, { token: null, profile: null, hasPassword: false, usage: null }); saveAccount();
-    toast('Signed out. Your games stay in this browser.', 'info', 'acct'); accMode = 'signin'; renderAccountDialog(); npFillName();
-  }));
-  const delPw = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200, placeholder: account.hasPassword ? 'Your password' : '' });
-  const del = h('button', { class: 'btn btn-ghost danger', type: 'button' }, svgIcon('trash'), 'Delete account');
+  out.addEventListener('click', () => {
+    const backed = ghReady() || account.exportedAt;
+    if (!confirm(backed ? 'Sign out of @' + p.username + '? Your games, trophies and play time stay in this browser. You can restore the account from its backup' + (hasPw() ? ' with your password.' : '.')
+      : '@' + p.username + ' has no backup, so you can’t restore it after signing out. Your games stay in this browser. Sign out anyway?')) return;
+    clearAccount(); toast('Signed out. Your games stay in this browser.', 'info', 'acct'); accMode = 'signin'; renderAccountDialog(); npFillName();
+  });
+  const delPw = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200, placeholder: 'Your password' });
+  const del = h('button', { class: 'btn btn-ghost danger', type: 'button' }, svgIcon('trash'), ghReady() ? 'Delete account and backup' : 'Delete account');
   del.addEventListener('click', busyBtn(del, async () => {
     err.textContent = '';
-    if (!confirm('Delete @' + p.username + ' and its whole backup? Games in this browser are kept. This can’t be undone.')) return;
     try {
-      await api('/api/me/delete', { method: 'POST', body: { password: delPw.value } });
-      Object.assign(account, { token: null, profile: null, hasPassword: false, usage: null }); saveAccount();
-      toast('Account deleted', 'info', 'acct'); accMode = 'create'; renderAccountDialog(); npFillName();
+      if (hasPw()) await unwrapKey(account.keys, delPw.value);
+      if (!confirm('Delete @' + p.username + (ghReady() ? ' and its backup in ' + account.gh.repo : '') + '? Games in this browser are kept. This can’t be undone.')) return;
+      if (ghReady()) {
+        const tree = await ghTree();
+        for (const [path, sha] of tree) await ghDel(path, sha, 'Delete chimiNES backup', tree);
+      }
+      clearAccount(); toast('Account deleted', 'info', 'acct'); accMode = 'create'; renderAccountDialog(); npFillName();
     } catch (e2) { fail(e2); }
   }));
   const danger = h('div', { class: 'acc-section' }, h('span', { class: 'flabel' }, 'Account'),
-    h('div', { class: 'inline-actions' }, out, account.hasPassword ? delPw : null, del));
+    h('div', { class: 'inline-actions' }, out, hasPw() ? delPw : null, del));
   delPw.className = 'text-input plain'; delPw.style.cssText = 'height:36px;max-width:180px';
-  body.replaceChildren(hero, chips, err, backup, profForm, pwForm, danger);
+  body.replaceChildren(hero, chips, err, ...(unlock ? [unlock] : []), backup, profForm, pwForm, danger);
   renderBackupStatus();
 }
 
@@ -3931,13 +4182,16 @@ const RA = {
   cfg: pref.json('ra', null), game: null, loading: 0, frameNo: 0, pingTimer: null,
   cur: new Uint8Array(0x10000), prev: new Uint8Array(0x10000), prior: new Map(), priorWatch: []
 };
-const raOn = () => !!(RA.cfg && RA.cfg.token && serverReady() && pref.bool('raEnabled', true));
+const raOn = () => !!(RA.cfg && RA.cfg.token && pref.bool('raEnabled', true));
+const RA_URL = 'https://retroachievements.org/dorequest.php';
 async function raCall(params) {
-  if (!serverReady()) throw new Error(NO_SERVER);
-  let res;
-  try { res = await fetch(serverBase() + '/ra', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() }); }
-  catch (_) { throw new Error('Couldn’t reach RetroAchievements.'); }
-  let data = null; try { data = await res.json(); } catch (_) {}
+  let res, text = '';
+  try {
+    const lc = await withTimeout(loadCurl(), 30000, 'Loading libcurl.js');
+    res = await withTimeout(lc.fetch(RA_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'chimiNES/2.0 (JSNES) rcheevos/12.0' }, body: new URLSearchParams(params).toString() }), 30000, 'The request');
+    text = await res.text();
+  } catch (e) { throw new Error('Couldn’t reach RetroAchievements through the Wisp proxy (' + errMsg(e) + '). Try again, or pick another Wisp server under Account → Advanced.'); }
+  let data = null; try { data = JSON.parse(text); } catch (_) {}
   if (!data) throw new Error('RetroAchievements sent an unreadable reply (' + res.status + ').');
   if (data.Success === false || !res.ok) {
     const e = new Error(data.Error || data.error || 'RetroAchievements refused the request (' + res.status + ').'); e.code = data.Code;
@@ -4308,7 +4562,7 @@ function renderTrophies() {
     h('span', { class: 'chip' }, chimiGot + ' / ' + TROPHIES.length + ' chimiNES'),
     h('span', { class: 'chip' }, raList.length + ' RetroAchievements'),
     h('span', { class: 'chip' }, raPts + ' points'),
-    signedIn() ? h('span', { class: 'chip' }, svgIcon('cloud'), ' Backed up') : null);
+    ghReady() ? h('span', { class: 'chip' }, svgIcon('cloud'), ' Backed up') : null);
   // RetroAchievements account card
   const card = $('raCard');
   if (RA.cfg && RA.cfg.token) {
@@ -4330,8 +4584,8 @@ function renderTrophies() {
       catch (e2) { err.textContent = errMsg(e2); sfx.play('error', { gesture: false }); }
     }));
     card.replaceChildren(h('h3', {}, h('span', {}, 'RetroAchievements')),
-      h('p', { class: 'note', style: 'margin:0 0 12px' }, 'Sign in with a free ', h('a', { href: 'https://retroachievements.org/createaccount.php', target: '_blank', rel: 'noopener noreferrer' }, 'retroachievements.org'), ' account to earn real achievements in thousands of NES games. Your password goes only to RetroAchievements; chimiNES keeps just a login token in this browser.'),
-      serverReady() ? form : h('p', { class: 'acc-err' }, NO_SERVER), err);
+      h('p', { class: 'note', style: 'margin:0 0 12px' }, 'Sign in with a free ', h('a', { href: 'https://retroachievements.org/createaccount.php', target: '_blank', rel: 'noopener noreferrer' }, 'retroachievements.org'), ' account to earn real achievements in thousands of NES games. Requests travel through a Wisp proxy, encrypted end to end, so your password goes only to RetroAchievements. chimiNES keeps just a login token in this browser.'),
+      form, err);
   }
   // Current game
   const cur = $('raCurrent');
@@ -4357,7 +4611,7 @@ function renderTrophies() {
 }
 
 /* ------------------------------------------------------------------
-   Netplay: rooms over a WebSocket relay, lockstep input sync
+   Netplay: peer-to-peer rooms (Trystero), lockstep input sync
    ------------------------------------------------------------------
    Both players run the same ROM from the same state. Each frame, a player's
    input is sent for a frame a few frames ahead (the input delay); a frame is
@@ -4366,7 +4620,7 @@ function renderTrophies() {
    the host resends its state if anything drifts. */
 const NP_HASH_EVERY = 120;
 const np = {
-  ws: null, connected: false, me: null, slot: 0, role: null, room: null, peers: [], code: null,
+  rt: null, tx: null, hostId: null, banned: new Set(), joinWait: null, connected: false, me: null, slot: 0, role: null, room: null, peers: [], code: null,
   running: false, sess: 0, frame: 0, delay: 4, p2: false, epochPaused: false,
   inputs: { 1: new Map(), 2: new Map() }, known: { 1: -1, 2: -1 }, pend: [], lastFlushFrame: 0,
   local: { 1: new Set(), 2: new Set() }, hashes: new Map(), remoteHashes: new Map(), lastResync: 0,
@@ -4374,17 +4628,10 @@ const np = {
   pingTimer: null, waitingSince: 0, playedMs: 0, applying: false, lastLobby: 0
 };
 const isHost = () => np.role === 'host';
+const npIn = () => !!np.rt && np.role !== 'pending';
 const npDefaultName = () => (account.profile && account.profile.displayName) || pref.get('npName', '') || 'Player';
 function npFillName() { const el = $('npName'); if (!el) return; el.value = signedIn() ? account.profile.displayName : pref.get('npName', ''); el.disabled = signedIn(); el.title = signedIn() ? 'Your account’s display name' : ''; }
 $('npName').addEventListener('change', () => pref.set('npName', $('npName').value.trim().slice(0, 32)));
-function npSend(msg) { if (np.ws && np.ws.readyState === 1) np.ws.send(JSON.stringify(msg)); }
-// Large messages (ROMs, save states) are split so each WebSocket message stays small.
-function npSendBig(msg) {
-  const s = JSON.stringify(msg), size = 240000;
-  if (s.length <= size) { npSend(msg); return; }
-  const id = Math.random().toString(36).slice(2), n = Math.ceil(s.length / size);
-  for (let i = 0; i < n; i++) npSend({ t: 'part', id, i, n, d: s.slice(i * size, (i + 1) * size), to: msg.to });
-}
 function npSys(text) { npLog(null, text); }
 function npLog(from, text) {
   const log = $('npLog');
@@ -4403,20 +4650,166 @@ function npHudLine(text) {
 function npStatus(text) { $('npStatus').textContent = text || ''; }
 const peerById = id => np.peers.find(p => p.id === id);
 
-async function npRefreshRooms() {
-  const box = $('npRooms');
-  if (!serverReady()) { box.replaceChildren(h('p', { class: 'acc-err' }, NO_SERVER)); return; }
-  box.replaceChildren(h('div', { class: 'np-sub' }, 'Loading…'));
-  try {
-    const { rooms } = await api('/netplay/rooms', { auth: false });
-    np.lastLobby = Date.now();
-    box.replaceChildren(...(rooms.length ? rooms.map(r => h('div', { class: 'np-room' },
-      h('div', { style: 'min-width:0' }, h('b', {}, r.name), h('small', {}, (r.game || 'No game picked yet') + ' · hosted by ' + r.host + ' · ' + r.players + '/2 players' + (r.watchers ? ' · ' + r.watchers + ' watching' : '') + (r.playing ? ' · playing' : ''))),
-      h('div', { class: 'inline-actions' },
-        r.players < 2 ? h('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: () => npJoin(r.code) }, 'Join') : null,
-        h('button', { type: 'button', class: 'btn btn-sm', onclick: () => npJoin(r.code, true) }, 'Watch')))) : [emptyList('globe', 'No public rooms right now. Host one!')]));
-  } catch (e) { box.replaceChildren(h('p', { class: 'acc-err' }, errMsg(e))); }
+// ---- transport: Trystero (WebRTC data channels, found through public Nostr relays) ----
+// There's no room server: the host's browser keeps the player list and seats,
+// and every message goes directly between the players' browsers.
+const NP_APP = 'chimiNES-netplay-v1', NP_MAX = 8;
+let trysteroP = null;
+const loadTrystero = () => trysteroP || (trysteroP = import('./vendor/trystero.min.mjs').catch(e => { trysteroP = null; throw new Error('Couldn’t load the netplay library (' + errMsg(e) + ').'); }));
+const npMeInfo = () => ({ name: npDefaultName(), user: signedIn() ? account.profile.username : null, color: (account.profile && account.profile.color) || null, avatar: (account.profile && account.profile.avatar) || null });
+function npSend(msg) {
+  if (!np.rt) return;
+  if (isHost() && (msg.t === 'meta' || msg.t === 'kick' || msg.t === 'slot')) { npHostControl(msg); return; }
+  np.tx(msg, msg.to ? { target: msg.to } : undefined).catch(() => {});
 }
+const npSendBig = npSend; // Trystero splits large messages itself
+const npPublicPeers = () => np.peers.map(({ id, name, user, color, avatar, role, slot }) => ({ id, name, user, color, avatar, role, slot }));
+function npHostBroadcastPeers(extra) {
+  const msg = { t: 'peers', peers: npPublicPeers(), ...extra };
+  npSend(msg); npOnMessage({ ...msg, from: np.me.id });
+  npLobbyAnnounce();
+}
+// Host side of what a room server would do: seats, kicks, room details.
+function npHostControl(msg) {
+  if (msg.t === 'meta') {
+    const r = np.room;
+    if (typeof msg.name === 'string') r.name = msg.name.trim().slice(0, 48) || r.name;
+    if (typeof msg.game === 'string') r.game = msg.game.slice(0, 120);
+    if (typeof msg.public === 'boolean') r.public = msg.public;
+    if (typeof msg.playing === 'boolean') r.playing = msg.playing;
+    npSend({ t: 'room', room: r }); npOnMessage({ t: 'room', room: r, from: np.me.id });
+    npLobbySync(); npLobbyAnnounce();
+    return;
+  }
+  const target = np.peers.find(p => p.id === msg.id && p.role !== 'host'); if (!target) return;
+  if (msg.t === 'kick') {
+    np.banned.add(target.id);
+    npSend({ t: 'kicked', to: target.id });
+    np.peers = np.peers.filter(p => p !== target);
+    npHostBroadcastPeers({ left: target.id });
+  } else {
+    const want = msg.slot === 2 ? 2 : 0;
+    if (want === 2) for (const p of np.peers) if (p.slot === 2 && p !== target) p.slot = 0;
+    target.slot = want;
+    npHostBroadcastPeers();
+  }
+}
+function npHostOnHello(msg, peerId) {
+  if (np.banned.has(peerId)) { npSend({ t: 'refused', to: peerId, reason: 'The host removed you from this room.' }); return; }
+  const existing = np.peers.find(p => p.id === peerId);
+  if (!existing && np.peers.length >= NP_MAX) { npSend({ t: 'refused', to: peerId, reason: 'The room is full.' }); return; }
+  const info = {
+    id: peerId, name: String(msg.name || 'Player').trim().slice(0, 32) || 'Player',
+    user: /^[A-Za-z0-9_]{3,20}$/.test(msg.user || '') ? msg.user : null,
+    color: /^#[0-9a-f]{6}$/i.test(msg.color || '') ? msg.color : null,
+    avatar: typeof msg.avatar === 'string' && msg.avatar.length < 60000 && /^data:image\/(webp|jpeg|png);base64,/.test(msg.avatar) ? msg.avatar : null,
+    role: 'guest', slot: existing ? existing.slot : (!np.peers.some(p => p.slot === 2) && !msg.watch ? 2 : 0)
+  };
+  if (existing) Object.assign(existing, info); else np.peers.push(info);
+  if (!existing) npSend({ t: 'welcome', to: peerId, you: peerId, slot: info.slot, role: 'guest', room: np.room, peers: npPublicPeers() });
+  npHostBroadcastPeers(existing ? {} : { joined: peerId });
+}
+function npAnnounceProfile() {
+  if (!np.rt) return;
+  const me = np.peers.find(p => np.me && p.id === np.me.id);
+  if (isHost()) { if (me) { Object.assign(me, npMeInfo()); npHostBroadcastPeers(); } }
+  else if (np.hostId) npSend({ t: 'hello', to: np.hostId, ...npMeInfo(), watch: np.slot === 0 });
+}
+async function npConnect(code, { host = false, watch = false, roomName = '', game = '', isPublic = false } = {}) {
+  const { joinRoom } = await loadTrystero();
+  const rt = joinRoom({ appId: NP_APP, password: 'chimiNES room ' + code, identity: 'none', maxReceiveBytes: 16 * 1024 * 1024 }, 'room-' + code);
+  const act = rt.makeAction('m');
+  np.rt = rt; np.tx = act.send; np.code = code; np.banned = new Set(); np.hostId = null;
+  const selfId = (await rt.getSelf()).peerId;
+  act.onMessage((data, ctx) => {
+    if (np.rt !== rt || !data || typeof data.t !== 'string') return;
+    if (np.banned.has(ctx.peerId) && data.t !== 'hello') return; // a removed player only gets told no
+    const msg = { ...data, from: ctx.peerId };
+    const sender = peerById(ctx.peerId); msg.fromSlot = sender ? sender.slot : 0;
+    if (data.t === 'hello') { if (isHost()) npHostOnHello(data, ctx.peerId); return; }
+    if (data.t === 'ping') { npSend({ t: 'pong', to: ctx.peerId, ts: data.ts }); return; }
+    // Only the host may speak for the room.
+    if (['welcome', 'peers', 'room', 'kicked', 'closed', 'refused', 'sync', 'rom', 'romdata', 'end'].includes(data.t)) {
+      if (isHost()) return;
+      if (data.t === 'welcome' || data.t === 'refused') { if (np.hostId && np.hostId !== ctx.peerId) return; }
+      else if (ctx.peerId !== np.hostId) return;
+    }
+    npOnMessage(msg);
+  });
+  rt.onPeerJoin(({ peerId }) => {
+    if (np.rt !== rt) return;
+    if (!isHost() && (!np.hostId || peerId === np.hostId)) npSend({ t: 'hello', to: peerId, ...npMeInfo(), watch });
+  });
+  rt.onPeerLeave(({ peerId }) => {
+    if (np.rt !== rt) return;
+    np.peerRtt.delete(peerId);
+    if (isHost()) { if (np.peers.some(p => p.id === peerId)) { np.peers = np.peers.filter(p => p.id !== peerId); npHostBroadcastPeers({ left: peerId }); } }
+    else if (peerId === np.hostId) npClosed('The host left the room.');
+  });
+  if (host) {
+    np.role = 'host';
+    np.room = { code, name: roomName.slice(0, 48), game: game.slice(0, 120), public: !!isPublic, hostName: npDefaultName(), created: Date.now(), playing: false };
+    np.peers = [{ id: selfId, ...npMeInfo(), role: 'host', slot: 1 }];
+    npOnMessage({ t: 'welcome', you: selfId, slot: 1, role: 'host', room: np.room, peers: npPublicPeers() });
+    npLobbySync();
+    return;
+  }
+  np.role = 'pending';
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => done(new Error('Couldn’t find room ' + code + '. Check the code, and that the host still has it open.')), 25000);
+    const done = err => { clearTimeout(timer); np.joinWait = null; err ? reject(err) : resolve(); };
+    np.joinWait = done;
+  });
+}
+// The public room list: hosts of public rooms announce them in a shared lobby.
+const npLobby = { rt: null, tx: null, rooms: new Map(), timer: null, joining: null };
+function npLobbyWanted() { return (view === 'netplay' && !np.rt) || (isHost() && np.room && np.room.public); }
+async function npLobbySync() {
+  if (!npLobbyWanted()) {
+    if (npLobby.rt) { const rt = npLobby.rt; npLobby.rt = null; clearInterval(npLobby.timer); npLobby.rooms.clear(); rt.leave().catch(() => {}); }
+    return;
+  }
+  if (npLobby.rt || npLobby.joining) return;
+  npLobby.joining = loadTrystero().then(({ joinRoom }) => {
+    if (!npLobbyWanted() || npLobby.rt) return;
+    const rt = joinRoom({ appId: NP_APP, identity: 'none', maxReceiveBytes: 65536 }, 'lobby');
+    const act = rt.makeAction('ad');
+    npLobby.rt = rt; npLobby.tx = act.send;
+    act.onMessage((ad, ctx) => {
+      if (npLobby.rt !== rt || !ad || typeof ad.code !== 'string' || !/^[A-HJ-NP-Z2-9]{6}$/.test(ad.code)) return;
+      if (ad.closed || !ad.public) npLobby.rooms.delete(ad.code);
+      else npLobby.rooms.set(ad.code, { ...ad, peer: ctx.peerId, at: Date.now() });
+      if (view === 'netplay' && !np.rt) npRenderRooms();
+    });
+    rt.onPeerJoin(({ peerId }) => { if (npLobby.rt === rt) npLobbyAnnounce(peerId); });
+    rt.onPeerLeave(({ peerId }) => { for (const [k, r] of npLobby.rooms) if (r.peer === peerId) npLobby.rooms.delete(k); if (view === 'netplay' && !np.rt) npRenderRooms(); });
+    setTimeout(() => { if (npLobby.rt === rt && view === 'netplay' && !np.rt) npRenderRooms(); }, 3000); // give announcements a moment to arrive
+    npLobby.timer = setInterval(() => {
+      npLobbyAnnounce();
+      for (const [k, r] of npLobby.rooms) if (Date.now() - r.at > 20000) npLobby.rooms.delete(k);
+      if (view === 'netplay' && !np.rt) npRenderRooms();
+    }, 6000);
+  }).catch(e => { if (view === 'netplay' && !np.rt) $('npRooms').replaceChildren(h('p', { class: 'acc-err' }, errMsg(e))); })
+    .finally(() => { npLobby.joining = null; });
+}
+function npLobbyAnnounce(target) {
+  if (!npLobby.rt || !isHost() || !np.room) return;
+  const r = np.room;
+  npLobby.tx({ code: np.code, name: r.name, game: r.game, host: r.hostName, public: !!r.public, playing: !!r.playing,
+    players: np.peers.filter(p => p.slot).length, watchers: np.peers.filter(p => !p.slot).length }, target ? { target } : undefined).catch(() => {});
+}
+function npRenderRooms() {
+  const box = $('npRooms');
+  const rooms = [...npLobby.rooms.values()].sort((a, b) => a.name.localeCompare(b.name));
+  if (!npLobby.rt) { box.replaceChildren(h('div', { class: 'np-sub' }, 'Looking for rooms…')); return; }
+  box.replaceChildren(...(rooms.length ? rooms.map(r => h('div', { class: 'np-room' },
+    h('div', { style: 'min-width:0' }, h('b', {}, String(r.name || 'Room').slice(0, 48)), h('small', {}, String(r.game || 'No game picked yet').slice(0, 120) + ' · hosted by ' + String(r.host || 'someone').slice(0, 32) + ' · ' + (r.players | 0) + '/2 players' + (r.watchers ? ' · ' + (r.watchers | 0) + ' watching' : '') + (r.playing ? ' · playing' : ''))),
+    h('div', { class: 'inline-actions' },
+      (r.players | 0) < 2 ? h('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: () => npJoin(r.code) }, 'Join') : null,
+      h('button', { type: 'button', class: 'btn btn-sm', onclick: () => npJoin(r.code, true) }, 'Watch')))) : [emptyList('globe', 'No public rooms right now. Host one!')]));
+}
+function npRefreshRooms() { npLobby.rooms.clear(); npRenderRooms(); if (npLobby.rt) { const rt = npLobby.rt; npLobby.rt = null; clearInterval(npLobby.timer); rt.leave().catch(() => {}); } npLobbySync(); }
+const npNewCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6)); return Array.from(r, b => A[b % A.length]).join(''); };
 function npFillGames() {
   const opts = (roms || []).slice().sort((a, b) => displayName(a).localeCompare(displayName(b))).map(r => h('option', { value: r.name }, displayName(r)));
   for (const id of ['npGame', 'npRoomGameSel']) {
@@ -4427,10 +4820,11 @@ function npFillGames() {
 }
 function renderNetplay() {
   npFillName(); npFillGames();
-  const inRoom = !!np.ws;
+  const inRoom = npIn();
   $('npSetup').hidden = inRoom; $('npRoomView').hidden = !inRoom;
   if (!$('npRoomName').value) $('npRoomName').placeholder = npDefaultName() + '’s room';
-  if (!inRoom) { if (Date.now() - np.lastLobby > 5000) npRefreshRooms(); return; }
+  npLobbySync();
+  if (!inRoom) { npRenderRooms(); return; }
   $('npRoomCode').textContent = np.code || '------';
   $('npRoomTitle').textContent = (np.room && np.room.name) || 'Room';
   $('npRoomGame').textContent = np.room && np.room.game ? 'Game: ' + np.room.game : 'No game picked yet';
@@ -4445,14 +4839,12 @@ function renderNetplay() {
   npRenderPeers();
 }
 function npRenderPeers() {
-  if (!np.ws) return;
+  if (!npIn()) return;
   const box = $('npPeers');
   const sorted = [...np.peers].sort((a, b) => (a.slot || 9) - (b.slot || 9));
   box.replaceChildren(...sorted.map(p => {
-    const prof = { username: p.user || p.name, name: p.name, displayName: p.name, color: p.color };
-    const av = avatarEl(prof, 38);
-    if (p.user) fetchPublicProfile(p.user).then(pp => { if (pp && pp.avatar && av.isConnected) av.replaceWith(avatarEl({ ...pp }, 38)); });
-    const rtt = p.id === (np.me && np.me.id) ? np.rtt : np.peerRtt.get(p.id);
+    const av = avatarEl({ username: p.user || p.name, name: p.name, displayName: p.name, color: p.color, avatar: p.avatar }, 38);
+    const rtt = p.id === (np.me && np.me.id) ? 0 : np.peerRtt.get(p.id);
     const slotTag = h('span', { class: 'np-slot' + (p.slot === 1 ? ' p1' : p.slot === 2 ? ' p2' : '') }, p.slot ? 'P' + p.slot : 'WATCH');
     const acts = h('div', { class: 'inline-actions' });
     if (isHost() && p.role !== 'host') {
@@ -4464,36 +4856,12 @@ function npRenderPeers() {
       h('small', {}, (p.role === 'host' ? 'Host' : p.slot === 2 ? 'Player 2' : 'Watching') + (p.user ? ' · @' + p.user : ' · guest') + (rtt ? ' · ' + Math.round(rtt) + ' ms' : ''))), acts);
   }));
 }
-function npConnect(code, { host = false, watch = false, roomName = '', game = '', isPublic = false } = {}) {
-  return new Promise((resolve, reject) => {
-    const q = new URLSearchParams({ name: npDefaultName() });
-    if (signedIn()) q.set('user', account.profile.username);
-    if (account.profile && account.profile.color) q.set('color', account.profile.color);
-    if (host) { q.set('host', '1'); q.set('room', roomName); q.set('game', game); q.set('public', isPublic ? '1' : '0'); }
-    if (watch) q.set('watch', '1');
-    const url = serverBase().replace(/^http/, 'ws') + '/netplay/ws/' + code + '?' + q;
-    let ws;
-    try { ws = new WebSocket(url); } catch (e) { reject(new Error('Couldn’t open a connection to the server.')); return; }
-    let welcomed = false;
-    ws.onmessage = ev => {
-      let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
-      if (msg.t === 'welcome') { welcomed = true; resolve(); }
-      npOnMessage(msg);
-    };
-    ws.onclose = ev => {
-      if (!welcomed) { reject(new Error(host ? 'Couldn’t create the room. Try again.' : 'Couldn’t join: the room doesn’t exist, is full, or has closed.')); return; }
-      if (np.ws === ws) npClosed(ev.reason || 'Disconnected from the room.');
-    };
-    np.ws = ws; np.code = code;
-  });
-}
 async function npHost() {
-  if (!serverReady()) { toast(NO_SERVER, 'error'); return; }
   const game = romByName($('npGame').value);
   if (!game) { toast('Pick a game from your library to host.', 'error'); return; }
   if (!signedIn()) { const n = $('npName').value.trim(); if (!n) { toast('Enter a name so other players know who you are.', 'error'); $('npName').focus(); return; } pref.set('npName', n.slice(0, 32)); }
   try {
-    const { code } = await api('/netplay/rooms', { method: 'POST', auth: false });
+    const code = npNewCode();
     await npConnect(code, { host: true, roomName: $('npRoomName').value.trim() || npDefaultName() + '’s room', game: displayName(game), isPublic: $('npPublic').checked });
     $('npRoomGameSel').value = game.name;
     unlockTrophy('netplay-host');
@@ -4504,52 +4872,61 @@ async function npHost() {
 async function npJoin(code, watch = false) {
   code = String(code || '').trim().toUpperCase();
   if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) { toast('Room codes are 6 letters and numbers.', 'error'); return; }
-  if (!serverReady()) { toast(NO_SERVER, 'error'); return; }
-  if (np.ws) await npLeave(true);
+  if (np.rt) await npLeave(true);
   if (!signedIn() && !pref.get('npName', '')) { const n = ($('npName').value || '').trim() || prompt('What name should other players see?', 'Player'); if (!n) return; pref.set('npName', n.slice(0, 32)); }
   if (view !== 'netplay') showView('netplay');
+  npStatus(''); $('npRooms').replaceChildren(h('div', { class: 'np-sub' }, 'Connecting to room ' + code + '…'));
   try { await npConnect(code, { watch }); npSys('Joined room ' + code + '.'); renderNetplay(); }
   catch (e) { npReset(); toast(errMsg(e), 'error'); renderNetplay(); }
 }
 async function npLeave(quiet) {
-  const ws = np.ws;
+  const rt = np.rt;
   npStop(false);
-  np.ws = null;
-  try { ws && ws.close(1000, 'Left'); } catch (_) {}
+  if (rt && isHost()) { npSend({ t: 'closed', reason: 'The host closed the room.' }); if (npLobby.rt) npLobby.tx({ code: np.code, closed: true }).catch(() => {}); await new Promise(r => setTimeout(r, 150)); }
   npReset();
+  if (rt) rt.leave().catch(() => {});
   if (!quiet) toast('Left the room');
   renderNetplay();
 }
 function npReset() {
   clearInterval(np.pingTimer);
-  Object.assign(np, { ws: null, me: null, slot: 0, role: null, room: null, peers: [], code: null, running: false, pingTimer: null });
+  if (np.joinWait) np.joinWait(new Error('Left the room.'));
+  Object.assign(np, { rt: null, tx: null, hostId: null, joinWait: null, me: null, slot: 0, role: null, room: null, peers: [], code: null, running: false, pingTimer: null });
   $('npLog').replaceChildren(); npStatus('');
   $('tabNetplay').classList.remove('live');
   npSyncHud();
 }
 function npClosed(reason) {
-  const wasRunning = np.running;
+  const wasRunning = np.running, rt = np.rt;
   npStop(false);
   npReset();
+  if (rt) rt.leave().catch(() => {});
+  npLobbySync();
   toast(reason, wasRunning ? 'error' : 'info');
   renderNetplay();
 }
 function npOnMessage(msg) {
   switch (msg.t) {
     case 'welcome':
-      np.me = { id: msg.you }; np.slot = msg.slot; np.role = msg.role; np.room = msg.room; np.peers = msg.peers;
+      if (np.role === 'pending') { np.role = 'guest'; np.hostId = msg.from; }
+      np.me = { id: msg.you }; np.slot = msg.slot; np.room = msg.room; np.peers = msg.peers;
       $('tabNetplay').classList.add('live');
       clearInterval(np.pingTimer);
       np.pingTimer = setInterval(() => npSend({ t: 'ping', ts: performance.now() }), 2000);
       npSend({ t: 'ping', ts: performance.now() });
       if (!isHost()) npStatus('Waiting for the host to start a game…');
+      if (np.joinWait) np.joinWait();
       return;
+    case 'refused': if (np.joinWait) np.joinWait(new Error(msg.reason || 'The host turned the request down.')); return;
     case 'pong': {
-      const r = performance.now() - msg.ts; np.rtt = np.rtt ? np.rtt * 0.7 + r * 0.3 : r;
-      npSend({ t: 'lat', ms: Math.round(np.rtt) }); npSyncHud();
+      // Direct round trip to each peer. The HUD shows the one that matters: host ↔ Player 2.
+      const r = performance.now() - msg.ts, prev = np.peerRtt.get(msg.from);
+      np.peerRtt.set(msg.from, prev ? prev * 0.7 + r * 0.3 : r);
+      const other = isHost() ? (np.peers.find(p => p.slot === 2) || {}).id : np.hostId;
+      np.rtt = np.peerRtt.get(other) || 0;
+      npSyncHud(); if (view === 'netplay') npRenderPeers();
       return;
     }
-    case 'lat': np.peerRtt.set(msg.from, msg.ms); if (view === 'netplay') npRenderPeers(); return;
     case 'room': np.room = msg.room; if (view === 'netplay') renderNetplay(); return;
     case 'peers': {
       const before = new Set(np.peers.map(p => p.id));
@@ -4568,7 +4945,7 @@ function npOnMessage(msg) {
       npSyncHud();
       return;
     }
-    case 'kicked': toast('The host removed you from the room.', 'error'); return;
+    case 'kicked': npClosed('The host removed you from the room.'); return;
     case 'closed': npClosed(msg.reason || 'The room closed.'); return;
     case 'chat': { const p = peerById(msg.from); npLog({ name: p ? p.name : 'Someone', color: p && p.color }, String(msg.text || '').slice(0, 300)); return; }
     case 'part': {
@@ -4608,8 +4985,8 @@ async function npStartSession() {
   // Wait for Player 2 (up to 45 s) so the game doesn't start without them.
   const p2 = np.peers.find(p => p.slot === 2);
   const t0 = Date.now();
-  while (p2 && !np.acks.get(p2.id) && Date.now() - t0 < 45000 && np.ws) await new Promise(r => setTimeout(r, 150));
-  if (!np.ws) return;
+  while (p2 && !np.acks.get(p2.id) && Date.now() - t0 < 45000 && np.rt) await new Promise(r => setTimeout(r, 150));
+  if (!np.rt) return;
   if (p2 && !np.acks.get(p2.id)) toast(p2.name + ' isn’t ready yet; they’ll join in when the game arrives.', 'info');
   np.pendingState = state;
   npHostSync('start', true);
@@ -4653,9 +5030,8 @@ function npAutoDelay() {
   const sel = $('npDelay').value;
   if (sel !== 'auto') return clamp(Number(sel) || 4, 1, 12);
   const p2 = np.peers.find(p => p.slot === 2);
-  const other = p2 ? (np.peerRtt.get(p2.id) || np.rtt) : np.rtt;
-  const oneWay = ((np.rtt || 60) + (other || 60)) / 2 + 6;
-  return clamp(Math.ceil(oneWay / (1000 / 60)) + 2, 2, 10);
+  const rtt = (p2 && np.peerRtt.get(p2.id)) || 80; // players are connected directly, so one way is half the round trip
+  return clamp(Math.ceil((rtt / 2 + 8) / (1000 / 60)) + 2, 2, 10);
 }
 function npRuns(slot, from, to) {
   const out = []; const m = np.inputs[slot];
@@ -4735,7 +5111,7 @@ function npStop(announce) {
   np.running = false;
   if (nes && nes.controllers) for (const p of [1, 2]) nes.controllers[p].state.fill(0x40); // nothing stays held down
   input.reset(); releaseAllInput();
-  if (isHost() && announce !== false && np.ws) { npSend({ t: 'end', sess: np.sess }); npSend({ t: 'meta', playing: false }); }
+  if (isHost() && announce !== false && np.rt) { npSend({ t: 'end', sess: np.sess }); npSend({ t: 'meta', playing: false }); }
   if (romLoaded) setPaused(true);
   npStatus(isHost() ? 'Session ended. Start again whenever you like.' : 'Session ended. You can keep playing on your own from here.');
   npSyncHud();
@@ -4813,7 +5189,7 @@ function npSyncHud() {
   const hud = $('npHud');
   const on = np.running;
   hud.hidden = !on;
-  $('npChatBtn').hidden = !np.ws;
+  $('npChatBtn').hidden = !npIn();
   if (!on) { hud.replaceChildren(); return; }
   let bar = hud.querySelector('.bar');
   if (!bar) { bar = h('div', { class: 'bar' }, h('i'), h('span')); hud.prepend(bar); }
@@ -4830,7 +5206,7 @@ function npTick(t, dt) {
 // Chat
 function npChat(text) {
   text = String(text || '').trim().slice(0, 300);
-  if (!text || !np.ws) return;
+  if (!text || !npIn()) return;
   npSend({ t: 'chat', text });
   npLog({ name: npDefaultName(), color: account.profile && account.profile.color }, text);
   unlockTrophy('netplay-chat');
@@ -4852,7 +5228,7 @@ const inviteLink = () => location.origin + location.pathname + '?join=' + np.cod
 const copyText = (text, what) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast(what + ' copied', 'ok'), () => prompt('Copy this:', text));
 $('npCopyCode').addEventListener('click', () => copyText(np.code, 'Room code'));
 $('npCopyLink').addEventListener('click', () => copyText(inviteLink(), 'Invite link'));
-window.addEventListener('beforeunload', () => { if (np.ws) try { np.ws.close(1000, 'Left'); } catch (_) {} });
+window.addEventListener('pagehide', () => { if (np.rt) { if (isHost()) npSend({ t: 'closed', reason: 'The host closed the room.' }); np.rt.leave().catch(() => {}); } if (npLobby.rt) npLobby.rt.leave().catch(() => {}); });
 // Blocks actions that would make the players' games different.
 function npGuard(what) {
   if (!np.running) return false;
@@ -4862,9 +5238,10 @@ function npGuard(what) {
 
 /* ---------------- Boot for online features ---------------- */
 renderAccountButton();
-if (signedIn() && serverReady()) setTimeout(() => cloud.sync({ quiet: true }), 1500);
-setInterval(() => { if (signedIn() && serverReady() && !document.hidden) cloud.sync({ quiet: true }); }, 10 * 60e3);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { flushPlay(); if (signedIn() && serverReady()) cloud.pushStats().catch(() => {}); } });
+loadDek().catch(() => {});
+if (ghReady()) setTimeout(() => cloud.sync({ quiet: true }), 1500);
+setInterval(() => { if (ghReady() && !document.hidden) cloud.sync({ quiet: true }); }, 10 * 60e3);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushPlay(); });
 raFlushPending();
 {
   const join = new URLSearchParams(location.search).get('join');

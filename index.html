@@ -766,6 +766,132 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
 .dock .round{flex:0 0 auto}
 .dock .controls{gap:8px}
 
+
+/* ============================================================
+   Accounts, trophies (achievements) and netplay
+   ============================================================ */
+.avatar{--c:var(--accent);position:relative;display:inline-grid;place-items:center;flex:0 0 auto;width:var(--sz,42px);height:var(--sz,42px);border-radius:50%;overflow:hidden;
+  background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 45%,#000));color:#fff;font:850 calc(var(--sz,42px) * .38)/1 var(--font);letter-spacing:-.02em;text-transform:uppercase;border:1px solid color-mix(in srgb,var(--c) 60%,var(--border-2))}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar.guest{background:var(--surface-3);color:var(--muted)}
+.avatar.guest .i{width:55%;height:55%}
+.acct-btn{padding:0;border:0;background:none;border-radius:50%;cursor:pointer;display:inline-flex}
+.acct-btn:focus-visible .avatar,.acct-btn:hover .avatar{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent-2)}
+.acct-btn .sync-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--ok);border:2px solid var(--bg);display:none}
+.acct-btn[data-sync="busy"] .sync-dot{display:block;background:var(--warn)}
+.acct-btn[data-sync="error"] .sync-dot{display:block;background:var(--err)}
+.acct-wrap{position:relative;display:inline-flex}
+
+dialog.modal.account{width:min(620px,calc(100vw - 24px))}
+dialog.modal.account[open]{display:flex;flex-direction:column}
+dialog.modal.account .modal-body{flex:1;min-height:0}
+.acc-hero{display:flex;align-items:center;gap:16px;padding:4px 0 14px}
+.acc-hero h3{margin:0;font-size:20px;letter-spacing:-.01em}
+.acc-hero .handle{color:var(--muted);font:600 13px var(--mono)}
+.acc-hero .bio{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.acc-tabs{margin-bottom:14px}
+.acc-pic{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.acc-pic .avatar{cursor:pointer}
+.acc-pic .btns{display:flex;flex-wrap:wrap;gap:6px}
+.acc-stats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.acc-section{margin-top:18px}
+.acc-section>.flabel{display:block;margin-bottom:10px}
+.acc-err{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--err) 14%,transparent);border:1px solid color-mix(in srgb,var(--err) 40%,transparent);color:var(--text);font-size:13px}
+.acc-err:empty{display:none}
+.acc-ok{color:var(--ok)}
+.field input[type=color]{height:38px;padding:3px;cursor:pointer}
+.field select{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--border-2);background:var(--surface-2);font:inherit;font-size:14px;color:var(--text)}
+.inline-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.page{width:min(1100px,100%);margin:0 auto;padding:8px clamp(16px,4vw,56px) 48px}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 0 18px}
+.page-head h1{margin:0;font-size:clamp(26px,4vw,38px);letter-spacing:-.03em}
+.page-sub{margin:6px 0 0;color:var(--muted);font-size:14px;max-width:62ch;line-height:1.45}
+.card{background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:18px;padding:18px;box-shadow:var(--glow)}
+.card h3{margin:0 0 12px;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card+.card{margin-top:14px}
+
+.trophy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.trophy{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border)}
+.trophy .badge{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;background:var(--surface-3);overflow:hidden}
+.trophy .badge img{width:100%;height:100%;object-fit:cover}
+.trophy .badge .i{width:26px;height:26px;color:var(--faint)}
+.trophy.got .badge{background:linear-gradient(135deg,#f6c445,#c27b12);box-shadow:0 0 18px -4px #f6c445}
+.trophy.got .badge .i{color:#2b1a00}
+.trophy:not(.got) .badge img{filter:grayscale(1) brightness(.6)}
+.trophy b{display:block;font-size:13.5px;line-height:1.25}
+.trophy small{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:2px}
+.trophy .when{color:var(--faint);font-size:11px;margin-top:4px}
+.trophy .pts{float:right;margin-left:6px;color:var(--accent-2);font:700 11px var(--mono)}
+.trophy .prog{height:4px;border-radius:9px;background:var(--surface-3);margin-top:6px;overflow:hidden}
+.trophy .prog i{display:block;height:100%;background:var(--accent)}
+.ra-game{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.ra-game img{width:48px;height:48px;border-radius:10px}
+.ra-game b{display:block}
+.ra-game small{color:var(--muted)}
+.ra-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.ra-form .field{margin:0}
+@media (max-width:640px){.ra-form{grid-template-columns:1fr}}
+.section-title{margin:26px 4px 10px;color:var(--faint);font:700 11px/1 var(--font);letter-spacing:.09em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+.ach-pop{position:fixed;left:50%;top:18px;z-index:200;display:flex;align-items:center;gap:14px;min-width:min(380px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:12px 18px 12px 12px;border-radius:16px;
+  background:color-mix(in srgb,var(--panel) 92%,#000);border:1px solid #f6c44588;box-shadow:0 20px 50px -18px rgba(0,0,0,.8),0 0 30px -10px #f6c445;
+  transform:translate(-50%,calc(-100% - 40px));transition:transform .45s cubic-bezier(.2,1.2,.3,1);pointer-events:none;visibility:hidden}
+.ach-pop.show{transform:translate(-50%,0);visibility:visible}
+.ach-pop .badge{width:56px;height:56px;border-radius:12px;flex:0 0 auto;display:grid;place-items:center;background:linear-gradient(135deg,#f6c445,#c27b12);overflow:hidden}
+.ach-pop .badge img{width:100%;height:100%}
+.ach-pop .badge .i{width:28px;height:28px;color:#2b1a00}
+.ach-pop small{display:block;color:#f6c445;font:800 10.5px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px}
+.ach-pop b{display:block;font-size:15px}
+.ach-pop span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+
+.np-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}
+.np-grid>.card+.card{margin-top:0}
+@media (max-width:860px){.np-grid{grid-template-columns:1fr}}
+.np-join{display:flex;gap:8px;margin-bottom:18px}
+.np-join input{flex:1;min-width:0;height:40px;text-transform:uppercase;font:700 18px var(--mono);letter-spacing:.2em}
+.np-rooms{display:grid;gap:8px}
+.np-room{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border)}
+.np-room b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np-room small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np-room .inline-actions{flex-wrap:nowrap}
+.np-code{font:800 34px/1.1 var(--mono);letter-spacing:.18em}
+.np-room-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.eyebrow{color:var(--faint);font:800 10.5px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}
+.np-title{margin:14px 0 2px;font-size:19px}
+.np-sub{color:var(--muted);font-size:13px}
+.np-peers{display:grid;gap:8px;margin:14px 0}
+.np-peer{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border)}
+.np-peer .who{flex:1;min-width:0}
+.np-peer .who b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np-peer .who small{color:var(--muted);font-size:12px}
+.np-slot{font:800 11px/1 var(--mono);padding:5px 7px;border-radius:7px;background:var(--surface-3);color:var(--muted)}
+.np-slot.p1{background:color-mix(in srgb,#e8323f 30%,transparent);color:#fff}
+.np-slot.p2{background:color-mix(in srgb,#3a7bff 35%,transparent);color:#fff}
+.np-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:6px}
+.np-controls .field{margin:0}
+.np-controls .fav-row{grid-column:1/-1}
+@media (max-width:520px){.np-controls{grid-template-columns:1fr}}
+.np-status{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);color:var(--muted);font-size:13px}
+.np-status:empty{display:none}
+.np-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.np-chat{display:flex;flex-direction:column;min-height:420px}
+.np-log{flex:1;min-height:240px;max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px 10px}
+.np-msg{font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}
+.np-msg b{margin-right:6px}
+.np-msg.sys{color:var(--faint);font-size:12px;font-style:italic}
+.np-chat form{display:flex;gap:8px}
+.np-chat form input{flex:1;min-width:0;height:38px}
+.np-hud{position:absolute;left:10px;top:10px;z-index:6;display:grid;gap:6px;max-width:min(360px,70%);pointer-events:none}
+.np-hud .bar{justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font:700 11.5px/1.2 var(--mono);backdrop-filter:blur(6px)}
+.np-hud .bar i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.np-hud .bar.wait i{background:var(--warn)}
+.np-hud .line{justify-self:start;padding:5px 10px;border-radius:10px;background:rgba(0,0,0,.6);color:#fff;font-size:12.5px;line-height:1.35;animation:hudfade 8s forwards;overflow-wrap:anywhere}
+@keyframes hudfade{0%,85%{opacity:1}100%{opacity:0}}
+.np-inchat{position:absolute;left:10px;right:10px;bottom:10px;z-index:7;display:flex;gap:8px}
+.np-inchat input{flex:1;min-width:0;height:38px;background:rgba(0,0,0,.75);color:#fff}
+.tabs-badge{display:inline-block;min-width:16px;padding:0 4px;margin-left:5px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font:800 10px/16px var(--font);text-align:center}
+
 /* ============================================================
    Responsive
    ============================================================ */
@@ -780,7 +906,7 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
   .brand-logo{width:60px;height:38px}
   .orb-c{border-radius:16px}
   .cats button{padding:0 11px;height:34px}
-  .clock{font-size:15px}
+  .clock{display:none}
   .tiles{--tile:92px;padding:54px 22px 22px}
   .home-info{padding:4px 16px 0}
   .pill{height:50px;padding:0 28px}
@@ -821,6 +947,14 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 20h14"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-cart" viewBox="0 0 24 24"><path d="M5 3.5h14v17H5z"/><path d="M8 3.5v5h8v-5M8 13h8M8 16h8"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11M12 13v4M8.5 20h7M9.5 17h5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.6 5.3 3.6 8.5s-1 6.1-3.6 8.5c-2.6-2.4-3.6-5.3-3.6-8.5s1-6.1 3.6-8.5z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.5 3.5v-3.5h0a2 2 0 0 1-1-1.7z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.3A3.4 3.4 0 0 0 7 18.5z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v5h-5"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-pad" viewBox="0 0 24 24"><path d="M6.5 8h11a4 4 0 0 1 4 4.4l-.5 3.6a2.6 2.6 0 0 1-4.6 1.3L15 15.5H9l-1.4 1.8A2.6 2.6 0 0 1 3 16l-.5-3.6a4 4 0 0 1 4-4.4z"/><path d="M7.5 11v3M6 12.5h3"/><circle cx="15.5" cy="12" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".6" fill="currentColor"/></symbol>
@@ -848,11 +982,14 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
       <button data-view="library" aria-current="page">Games</button>
       <button data-view="play" id="tabPlay">Now Playing</button>
       <button data-view="saves">Save States</button>
+      <button data-view="trophies">Trophies</button>
+      <button data-view="netplay" id="tabNetplay">Netplay</button>
     </nav>
     <div class="sb-right">
       <span class="sb-ico" id="padInd" hidden title="Controller connected"><svg class="i"><use href="#i-pad"/></svg></span>
       <span class="clock" id="clock">--:--</span>
       <button class="round" id="topSettingsBtn" aria-label="Settings" title="Settings"><svg class="i"><use href="#i-sliders"/></svg></button>
+      <span class="acct-wrap"><button class="acct-btn" id="accountBtn" type="button" aria-label="Account" title="Account"></button></span>
     </div>
   </header>
 
@@ -899,6 +1036,8 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
             <div class="t-ab"><button type="button" class="tk t-b" data-touch="b">B</button><button type="button" class="tk t-a" data-touch="a">A</button></div>
           </div>
           <div class="fps" id="fpsOverlay" hidden>-- fps</div>
+          <div class="np-hud" id="npHud" hidden></div>
+          <form class="np-inchat" id="npInChat" hidden><input class="text-input plain" id="npInChatInput" maxlength="300" placeholder="Message (Enter to send, Esc to close)" autocomplete="off" aria-label="Chat message"><button class="btn btn-primary" type="submit">Send</button></form>
           <div class="overlay veil" id="pauseVeil" hidden>
             <div><button class="veil-btn" type="button" aria-label="Resume" tabindex="-1" data-sfx="none"><svg class="i fill"><use href="#i-play"/></svg></button><small id="veilText">Paused</small></div>
           </div>
@@ -928,6 +1067,7 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
           </div>
           <div class="controls">
             <button class="btn btn-primary play-btn" id="pauseBtn" aria-label="Play" title="Play / pause (Space)"><svg class="i fill"><use href="#i-play"/></svg></button>
+            <button class="btn" id="npChatBtn" hidden title="Netplay chat"><svg class="i"><use href="#i-chat"/></svg><span class="hide-sm">Chat</span></button>
             <button class="btn" id="qmBtn" title="Quick Menu (Esc · Start+Select)"><svg class="i"><use href="#i-menu"/></svg><span class="hide-sm">Quick Menu</span></button>
           </div>
         </div>
@@ -945,6 +1085,75 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
       <div class="xmb-cats" id="xmbCats"></div>
       <div class="xmb-list" id="xmbList"></div>
       <div class="xmb-hint" id="xmbHint"><span><kbd class="k">←</kbd><kbd class="k">→</kbd> Game</span><span><kbd class="k">↑</kbd><kbd class="k">↓</kbd> Save</span><span><kbd class="k">Enter</kbd> Load</span><span><kbd class="k">Esc</kbd> Home</span></div>
+    </div>
+  </section>
+
+  <!-- Trophies: chimiNES trophies + RetroAchievements -->
+  <section class="view" data-viewpane="trophies" hidden>
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Trophies</h1><p class="page-sub">chimiNES trophies for how you play, and real RetroAchievements for each game. Signed in, they’re backed up to your account.</p></div>
+        <div class="chips" id="trophySummary"></div>
+      </div>
+      <div class="card" id="raCard"></div>
+      <div class="section-title"><span id="raCurrentTitle">This game · RetroAchievements</span></div>
+      <div id="raCurrent"></div>
+      <div class="section-title"><span>chimiNES trophies</span></div>
+      <div class="trophy-grid" id="chimiGrid"></div>
+      <div class="section-title"><span>RetroAchievements unlocked</span></div>
+      <div class="trophy-grid" id="raUnlocked"></div>
+    </div>
+  </section>
+
+  <!-- Netplay -->
+  <section class="view" data-viewpane="netplay" hidden>
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Netplay</h1><p class="page-sub">Play two-player games online. The host picks a game, a friend joins as Player 2 and anyone else can watch. Your friend doesn’t need the ROM: it’s sent to them.</p></div>
+      </div>
+      <div id="npSetup" class="np-grid">
+        <div class="card">
+          <h3>Host a room</h3>
+          <label class="field"><span>Your name</span><input id="npName" maxlength="32" autocomplete="nickname"></label>
+          <label class="field"><span>Game</span><select id="npGame"></select></label>
+          <label class="field"><span>Room name</span><input id="npRoomName" maxlength="48" autocomplete="off"></label>
+          <div class="fav-row" style="margin-bottom:14px"><label for="npPublic"><b>List in the lobby</b><span class="desc" style="display:block;color:var(--muted);font-size:12px">Anyone can find and join it. Off: only people with the code.</span></label><input type="checkbox" class="switch" id="npPublic" checked></div>
+          <button class="btn btn-primary" type="button" id="npHostBtn"><svg class="i"><use href="#i-globe"/></svg>Create room</button>
+        </div>
+        <div class="card">
+          <h3>Join with a code</h3>
+          <form class="np-join" id="npJoinForm"><input id="npCode" class="text-input" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button class="btn btn-primary" type="submit">Join</button></form>
+          <h3>Public rooms <button type="button" class="btn btn-ghost icon-btn btn-sm" id="npRefresh" title="Refresh" aria-label="Refresh rooms"><svg class="i"><use href="#i-refresh"/></svg></button></h3>
+          <div class="np-rooms" id="npRooms"></div>
+        </div>
+      </div>
+      <div id="npRoomView" class="np-grid" hidden>
+        <div class="card">
+          <div class="np-room-head">
+            <div><div class="eyebrow">Room code</div><div class="np-code" id="npRoomCode">------</div></div>
+            <div class="inline-actions"><button class="btn btn-sm" type="button" id="npCopyCode"><svg class="i"><use href="#i-copy"/></svg>Copy code</button><button class="btn btn-sm" type="button" id="npCopyLink"><svg class="i"><use href="#i-copy"/></svg>Copy invite link</button></div>
+          </div>
+          <h2 class="np-title" id="npRoomTitle"></h2>
+          <div class="np-sub" id="npRoomGame"></div>
+          <div class="np-peers" id="npPeers"></div>
+          <div id="npHostControls" hidden>
+            <div class="np-controls">
+              <label class="field"><span>Game</span><select id="npRoomGameSel"></select></label>
+              <label class="field"><span>Input delay</span><select id="npDelay"><option value="auto">Auto (from ping)</option><option value="1">1 frame</option><option value="2">2 frames</option><option value="3">3 frames</option><option value="4">4 frames</option><option value="5">5 frames</option><option value="6">6 frames</option><option value="8">8 frames</option><option value="10">10 frames</option></select></label>
+              <div class="fav-row"><label for="npFromState"><b>Continue my current game</b><span class="desc" style="display:block;color:var(--muted);font-size:12px">Start from where you are now instead of powering on fresh.</span></label><input type="checkbox" class="switch" id="npFromState"></div>
+              <div class="fav-row"><label for="npRoomPublic"><b>Listed in the lobby</b></label><input type="checkbox" class="switch" id="npRoomPublic"></div>
+            </div>
+            <div class="np-actions"><button class="btn btn-primary" type="button" id="npStart"><svg class="i fill"><use href="#i-play"/></svg><span id="npStartLabel">Start game</span></button><button class="btn" type="button" id="npEnd" hidden>End session</button></div>
+          </div>
+          <div class="np-status" id="npStatus"></div>
+          <div class="np-actions"><button class="btn" type="button" id="npGoPlay" hidden><svg class="i fill"><use href="#i-play"/></svg>Go to game</button><button class="btn btn-ghost danger" type="button" id="npLeave">Leave room</button></div>
+        </div>
+        <div class="card np-chat">
+          <h3>Chat</h3>
+          <div class="np-log" id="npLog" aria-live="polite"></div>
+          <form id="npChatForm"><input id="npChatInput" class="text-input plain" maxlength="300" placeholder="Say something" autocomplete="off" aria-label="Chat message"><button class="btn" type="submit">Send</button></form>
+        </div>
+      </div>
     </div>
   </section>
 </div>
@@ -1110,7 +1319,7 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
       <div class="about">
         <div><strong>chimiNES</strong> is a browser NES emulator. Emulation is handled by <a href="https://github.com/bfirsh/jsnes" target="_blank" rel="noopener noreferrer">JSNES</a>; chimiNES adds the interface, save states, cheats, input and a WebGPU display pipeline for CRT-style effects.</div>
         <div>Renderer: <strong id="aboutRenderer">—</strong></div>
-        <div>Only load ROMs you have the right to use. ROMs and saves never leave this browser.</div>
+        <div>Only load ROMs you have the right to use. ROMs and saves stay in this browser unless you sign in to an account (which backs your games up) or host a netplay game (which sends that game to the players in your room).</div>
       </div>
       <div class="gtitle">Shortcuts</div>
       <div class="group">
@@ -1126,6 +1335,23 @@ body[data-layout="arcade"] :is(.round,.orb-c,.btn,.pill,.chip,.cats,.cats button
   </div>
 </dialog>
 
+
+<dialog class="modal account" id="accountDialog" aria-labelledby="accTitle">
+  <div class="modal-head">
+    <h2 id="accTitle">Account</h2>
+    <button type="button" class="btn icon-btn btn-ghost" id="accClose" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="modal-body" id="accBody"></div>
+  <div class="modal-foot" style="display:block">
+    <details class="adv">
+      <summary>Advanced: chimiNES server</summary>
+      <p class="note">Accounts, backups, RetroAchievements and netplay go through a chimiNES server. Deploy the Worker in the repo’s <code>server</code> folder and paste its URL here, or leave empty to use the built-in one.</p>
+      <div class="field" style="margin:10px 0 0"><input class="text-input plain" id="serverUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://chimines-server.your-name.workers.dev"></div>
+    </details>
+  </div>
+</dialog>
+<div class="ach-pop" id="achPop" role="status" aria-live="polite"></div>
+<input type="file" id="avatarFile" accept="image/*">
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <input type="file" id="romFile" accept=".nes,application/octet-stream">
 <input type="file" id="stateFile" accept=".json,application/json">
@@ -1254,7 +1480,8 @@ const sfx = (() => {
     remove:    [[392, 0, .07], [196, .06, .16, { slide: .6 }], ['noise', 0, .08, { g: .12 }]],
     launch:    [[523, 0, .06], [659, .06, .06], [784, .12, .06], [1047, .18, .07], [1568, .25, .25]],
     pause:     [[988, 0, .06], [1319, .08, .06], [988, .16, .06], [1319, .24, .1]],
-    resume:    [[659, 0, .05], [988, .05, .1]]
+    resume:    [[659, 0, .05], [988, .05, .1]],
+    trophy:    [[784, 0, .07], [988, .07, .07], [1175, .14, .07], [1568, .21, .09], [1319, .32, .07], [1568, .4, .3]]
   };
   const STATUS = new Set(['success', 'error']);
   let last = {}, quietUntil = 0;
@@ -1775,6 +2002,7 @@ function syncPlayUI() {
 }
 function setPaused(p) {
   if (!romLoaded) return;
+  if (np.running && !np.applying && p !== paused) npSend({ t: 'pause', sess: np.sess, on: p });
   paused = p; lastTick = 0; acc = 0;
   $('veilText').textContent = 'Paused';
   if (paused) { clearAudio(); releaseAllInput(); } else resumeAudio();
@@ -1800,20 +2028,28 @@ function tick(t) {
     if (!lastTick) lastTick = t;
     const dt = Math.min(250, t - lastTick); lastTick = t;
     acc += dt * NES_FPS * speed / 1000;
-    const maxSteps = Math.ceil(speed) + 2;
+    // Netplay: run a little faster when the other player is ahead, so both stay in step.
+    const behind = np.running ? Math.min(3, npExtraFrames()) : 0;
+    if (behind) acc += 0.5 * behind;
+    const maxSteps = Math.ceil(speed) + 2 + behind;
     if (acc > maxSteps) acc = maxSteps; // never spiral when the device can't keep up
     let n = 0;
     try {
       while (acc >= 1 && n < maxSteps) {
-        pollGamepads(); applyTurbo(); applyGameGenie(); applyRamCheats();
+        if (np.running && !npReady()) { npFlush(); if (!np.waitingSince) np.waitingSince = t; acc = Math.min(acc, 1); break; }
+        if (np.running) np.waitingSince = 0;
+        pollGamepads(); applyTurbo();
+        if (np.running) npBeforeFrame(false); else { applyGameGenie(); applyRamCheats(); }
         nes.frame();
-        applyRamCheats();
+        if (np.running) np.frame++; else applyRamCheats();
+        raFrame();
         acc--; n++; emuFrames++;
       }
     } catch (e) {
       paused = true; syncPlayUI(); setStatus('Emulation error', 'err');
       toast('Emulation stopped: ' + errMsg(e), 'error');
     }
+    trackPlay(dt, t); npTick(t, dt);
     if (display.fps && t - fpsWindow >= 500) { $('fpsOverlay').textContent = Math.round(emuFrames * 1000 / (t - fpsWindow)) + ' fps'; emuFrames = 0; fpsWindow = t; }
     if (autosaveOn && !autosaveBusy && t - lastAutosave >= autosaveMs) {
       lastAutosave = t; autosaveBusy = true;
@@ -1962,7 +2198,7 @@ async function refreshData() {
   try { states = (await dbOp('readonly', s => s.getAll(), STATE_STORE)).map(meta); } catch (e) { states = null; }
   renderAll();
 }
-function renderAll() { renderLibrary(); renderSaves(); renderNowCard(); }
+function renderAll() { renderLibrary(); renderSaves(); renderNowCard(); if (view === 'netplay' && typeof npFillGames === 'function') npFillGames(); }
 
 function coverEl(name, cls) {
   const el = document.createElement('div'); el.className = 'cover ' + (cls || '');
@@ -1987,8 +2223,8 @@ function playRom(item) {
   loadBytes(new Uint8Array(item.bytes), item.name, true);
 }
 async function removeRom(item) {
-  if (!confirm('Remove ' + displayName(item) + ' from this browser? Its save states are kept.')) return;
-  try { await dbOp('readwrite', s => s.delete(item.name)); await refreshData(); toast('Removed ' + displayName(item)); }
+  if (!confirm('Remove ' + displayName(item) + (signedIn() ? ' from this browser and your account backup?' : ' from this browser?') + ' Its save states are kept.')) return;
+  try { await dbOp('readwrite', s => s.delete(item.name)); await refreshData(); toast('Removed ' + displayName(item)); cloud.removeRom(item); }
   catch (e) { toast('Could not remove ROM: ' + errMsg(e), 'error'); }
 }
 function activate(el, fn) {
@@ -2225,8 +2461,11 @@ function pixelUpscale(src) {
   });
 }
 async function updateRom(name, patch) {
+  patch = { ...patch, metaAt: Date.now() };
   await dbOp('readwrite', s => { const g = s.get(name); g.onsuccess = () => { if (g.result) s.put({ ...g.result, ...patch }); }; });
   await refreshData();
+  if (patch.cover) unlockTrophy('art');
+  cloud.pushMetaSoon(name);
 }
 async function setCoverFromFile(name, file) {
   try { await updateRom(name, { cover: await readImage(file, 600, 800) }); toast('Cover updated', 'ok'); }
@@ -2507,7 +2746,7 @@ async function autoArtwork(name, { quiet = false } = {}) {
 
 /* Views */
 let autoPaused = false;
-const VIEW_TITLES = { library: 'Games', play: 'Now Playing', saves: 'Save States' };
+const VIEW_TITLES = { library: 'Games', play: 'Now Playing', saves: 'Save States', trophies: 'Trophies', netplay: 'Netplay' };
 function showView(v) {
   if (!VIEW_TITLES[v]) v = 'library';
   const leaving = view;
@@ -2515,8 +2754,9 @@ function showView(v) {
   document.body.dataset.view = v;
   if (qmOpen && v !== 'play') closeQuickMenu(false);
   document.querySelectorAll('[data-viewpane]').forEach(p => p.hidden = p.dataset.viewpane !== v);
-  document.querySelectorAll('.cats [data-view]').forEach(b => { if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  if (v !== 'play' && leaving === 'play' && romLoaded && !paused) { setPaused(true); autoPaused = true; }
+  document.querySelectorAll('.cats [data-view]').forEach(b => { if (b.dataset.view === v) { b.setAttribute('aria-current', 'page'); const bar = b.parentElement; if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } else b.removeAttribute('aria-current'); });
+  // In netplay the game keeps running when you look at another page, so the other player isn't stalled.
+  if (v !== 'play' && leaving === 'play' && romLoaded && !paused && !np.running) { setPaused(true); autoPaused = true; }
   if (v === 'library' && leaving !== 'library' && romLoaded) homeSel = currentName;
   if (v === 'play') {
     layoutScreen();
@@ -2525,6 +2765,8 @@ function showView(v) {
   }
   if (v !== leaving) window.scrollTo(0, 0);
   renderAll();
+  if (v === 'trophies') renderTrophies();
+  if (v === 'netplay') renderNetplay();
   if (v === 'library' && v !== leaving) requestAnimationFrame(() => { const s = markSelected(true); if (s && document.activeElement === document.body) s.focus({ preventScroll: true }); });
 }
 function renderNowCard() {
@@ -2647,9 +2889,23 @@ function menuInput(k) {
   if (qmOpen) { qmNav(k); return true; }
   if (view === 'library') return homeNav(k);
   if (view === 'saves') { if (k === 'back') { showView('library'); return true; } return xmbMove(k); }
+  if (view === 'trophies' || view === 'netplay') return pageNav(k);
   if (view === 'play' && (k === 'back' || k === 'home')) { if (romLoaded) openQuickMenu(); else showView('library'); return true; }
   if (view === 'play' && (k === 'start' || k === 'ok') && romLoaded && paused) { sfx.play('resume', { gesture: false }); setPaused(false); return true; }
   return false;
+}
+// Trophies / Netplay pages: arrows move between controls, OK presses, Back goes home.
+function pageNav(k) {
+  if (k === 'back') { showView('library'); return true; }
+  const pane = document.querySelector(`[data-viewpane="${view}"]`);
+  const items = [...pane.querySelectorAll('button:not([disabled]), [href], input:not([type=hidden]), select, textarea')].filter(el => el.offsetParent !== null);
+  const a = pane.contains(document.activeElement) ? document.activeElement : null;
+  if (k === 'ok') { if (a) a.click(); else if (items[0]) items[0].focus(); return true; }
+  if (!['up', 'down', 'left', 'right'].includes(k)) return false;
+  if (!a) { if (items[0]) items[0].focus(); return true; }
+  const n = spatialNext(a, k, items);
+  if (n) { n.focus(); n.scrollIntoView({ block: 'nearest' }); }
+  return true;
 }
 const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'ok', Escape: 'back', Backspace: 'back', Home: 'home' };
 window.addEventListener('keydown', e => {
@@ -2827,8 +3083,8 @@ function spatialNext(from, dir, cands) {
   }
   return best;
 }
-function anyDialogOpen() { return [settingsDialog, gameDialog, sgdbDialog, layoutDialog].some(d => d && d.open); }
-function topDialog() { return [sgdbDialog, gameDialog, layoutDialog, settingsDialog].find(d => d && d.open); }
+function anyDialogOpen() { return [settingsDialog, gameDialog, sgdbDialog, layoutDialog, accountDialog].some(d => d && d.open); }
+function topDialog() { return [sgdbDialog, gameDialog, layoutDialog, accountDialog, settingsDialog].find(d => d && d.open); }
 // Change a slider by 5% of its range, or step a drop-down to the next visible option.
 function adjustControl(el, dir) {
   if (el.type === 'range') {
@@ -2884,8 +3140,10 @@ async function saveState(isAuto = false) {
     await dbOp('readwrite', s => s.add(record), STATE_STORE);
   }
   await refreshData();
+  onStateSaved(isAuto);
 }
 async function restoreState(record) {
+  if (np.running && (!isHost() || !sameRom(currentName, record && record.romName))) { npGuard('Loading a save state' + (isHost() ? ' for a different game' : '')); return; }
   if (!record || !record.state) throw new Error('This save state is missing its emulator data.');
   const snapshot = parseState(record.state);
   if (!romLoaded || !sameRom(currentName, record.romName)) {
@@ -2905,6 +3163,8 @@ async function restoreState(record) {
   paused = false; lastTick = 0; acc = 0; lastAutosave = performance.now();
   resumeAudio(); syncPlayUI();
   if (view !== 'play') { autoPaused = false; showView('play'); }
+  if (np.running) npHostSync('the host loaded a save state');
+  if (!record.autosave) unlockTrophy('first-load');
   toast(record.autosave ? 'Resumed from autosave' : 'Save state loaded', 'ok', 'state');
 }
 async function quickSave() {
@@ -2951,6 +3211,7 @@ async function importStateFile(file) {
    ------------------------------------------------------------------ */
 let loadToken = 0;
 async function loadBytes(bytes, name, save, skipAutoRestore = false) {
+  if (np.running) { toast('End the netplay session (or leave the room) before loading another game.', 'info', 'npguard'); return; }
   const token = ++loadToken;
   try {
     if (bytes.length < 16 || bytes[0] !== 0x4e || bytes[1] !== 0x45 || bytes[2] !== 0x53 || bytes[3] !== 0x1a) throw new Error('This isn’t an iNES (.nes) ROM file.');
@@ -2982,6 +3243,9 @@ async function loadBytes(bytes, name, save, skipAutoRestore = false) {
     }
     autoPaused = false;
     await refreshData();
+    onGameLaunched(name);
+    raStartGame(name);
+    if (save) cloud.backupRom(name);
     showView('play');
     if (save && sgdbReady() && pref.bool('sgdbAuto', true) && !(romByName(name) || {}).cover) autoArtwork(name).catch(e => toast('Couldn’t fetch artwork: ' + errMsg(e), 'error'));
     if (!skipAutoRestore && pref.bool('resumeAutosave', true)) {
@@ -3073,18 +3337,1541 @@ $('addCheatBtn').addEventListener('click', () => {
   if (!m) { toast('Use address=value, e.g. $0003=$09', 'error'); return; }
   const a = parseInt(m[1], 16), v = parseInt(m[2], 16);
   if (a > 0x07ff) { toast('RAM cheats support addresses $0000–$07FF.', 'error'); return; }
-  ramCheats.set(a, v); $('cheatInput').value = ''; renderCheats(); toast('RAM cheat added', 'ok');
+  if (np.running) { npGuard('Cheats'); return; }
+  ramCheats.set(a, v); $('cheatInput').value = ''; renderCheats(); toast('RAM cheat added', 'ok'); unlockTrophy('cheater');
 });
 $('addGameGenieBtn').addEventListener('click', () => {
   try {
     const c = decodeGameGenie($('gameGenieInput').value.trim());
     if (genieCheats.some(x => x.code === c.code)) { toast('That code is already active.'); return; }
-    genieCheats.push(c); $('gameGenieInput').value = ''; renderGenie(); toast('Game Genie code added', 'ok');
+    if (np.running) { npGuard('Cheats'); return; }
+    genieCheats.push(c); $('gameGenieInput').value = ''; renderGenie(); toast('Game Genie code added', 'ok'); unlockTrophy('cheater');
   } catch (e) { toast(errMsg(e), 'error'); }
 });
 $('cheatInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('addCheatBtn').click(); });
 $('gameGenieInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('addGameGenieBtn').click(); });
 renderCheats(); renderGenie();
+
+/* ------------------------------------------------------------------
+   Online: small helpers shared by accounts, achievements and netplay
+   ------------------------------------------------------------------ */
+// Builds DOM safely: h('div', { class: 'x', onclick: fn }, 'text', child)
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k in el && typeof v !== 'string') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+const svgIcon = (name, cls = '') => { const d = document.createElement('span'); d.innerHTML = `<svg class="i ${cls}"><use href="#i-${name}"/></svg>`; return d.firstChild; };
+const hexOf = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+async function sha1Hex(bytes) {
+  if (!crypto.subtle) throw new Error('This page needs a secure (https) connection for backups and netplay.');
+  return hexOf(await crypto.subtle.digest('SHA-1', bytes instanceof ArrayBuffer ? bytes : bytes.slice().buffer));
+}
+function md5(input) {
+  const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
+  const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  const K = new Int32Array(64); for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+  const len = bytes.length, words = new Int32Array((((len + 8) >>> 6) + 1) * 16);
+  for (let i = 0; i < len; i++) words[i >> 2] |= bytes[i] << ((i % 4) * 8);
+  words[len >> 2] |= 0x80 << ((len % 4) * 8);
+  words[words.length - 2] = (len * 8) | 0; words[words.length - 1] = Math.floor(len / 0x20000000);
+  let a0 = 0x67452301, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476;
+  for (let o = 0; o < words.length; o += 16) {
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      const sh = S[(i >> 4) * 4 + (i % 4)];
+      F = (F + A + K[i] + words[o + g]) | 0;
+      A = D; D = C; C = B; B = (B + ((F << sh) | (F >>> (32 - sh)))) | 0;
+    }
+    a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+  }
+  return [a0, b0, c0, d0].map(v => { let s = ''; for (let i = 0; i < 4; i++) s += ((v >>> (i * 8)) & 255).toString(16).padStart(2, '0'); return s; }).join('');
+}
+function romBinary(bytes) { let bin = ''; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 32768, bytes.length))); return bin; }
+function bytesToB64(bytes) { return btoa(romBinary(bytes)); }
+function b64ToBytes(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+const fmtBytes = n => !n ? '0 KB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+const fmtTime = ms => { const m = Math.floor(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
+
+/* ------------------------------------------------------------------
+   chimiNES server (accounts, backups, RetroAchievements relay, netplay)
+   ------------------------------------------------------------------ */
+// The site owner deploys server/ once (npx wrangler deploy) and puts its URL here.
+const DEFAULT_SERVER = '';
+const serverBase = () => (pref.get('serverUrl', '').trim() || DEFAULT_SERVER).replace(/\/+$/, '');
+const serverReady = () => /^https?:\/\//.test(serverBase());
+const NO_SERVER = 'No chimiNES server is set up for this site yet. Add one under Account → Advanced.';
+
+const account = (() => {
+  const a = pref.json('account', null);
+  return a && typeof a.token === 'string' ? a : { token: null, profile: null, hasPassword: false, usage: null };
+})();
+const signedIn = () => !!account.token;
+function saveAccount() { pref.setJson('account', account.token ? account : null); renderAccountButton(); }
+
+async function api(path, { method = 'GET', body, headers = {}, raw = false, auth = true } = {}) {
+  if (!serverReady()) throw new Error(NO_SERVER);
+  const hd = { ...headers };
+  if (auth && account.token) hd.Authorization = 'Bearer ' + account.token;
+  let b = body;
+  if (body != null && !(body instanceof ArrayBuffer) && !ArrayBuffer.isView(body) && typeof body !== 'string') { b = JSON.stringify(body); hd['Content-Type'] = 'application/json'; }
+  let res;
+  try { res = await fetch(serverBase() + path, { method, headers: hd, body: b }); }
+  catch (_) { throw new Error('Couldn’t reach the chimiNES server. Check your connection and try again.'); }
+  if (raw && res.ok) return res;
+  let data = null; try { data = await res.json(); } catch (_) {}
+  if (!res.ok) {
+    const e = new Error((data && data.error) || 'The server answered with an error (' + res.status + ').'); e.status = res.status;
+    if (res.status === 401 && auth && account.token && path !== '/api/logout') sessionExpired();
+    throw e;
+  }
+  return data;
+}
+function sessionExpired() {
+  const name = account.profile && account.profile.username;
+  Object.assign(account, { token: null, profile: null, hasPassword: false, usage: null }); saveAccount();
+  toast('You were signed out' + (name ? ' of ' + name : '') + '. Sign in again to keep backing up.', 'error', 'acct');
+  renderAccountDialog();
+}
+
+/* ---------------- Avatars ---------------- */
+function avatarEl(p, size = 42) {
+  const el = h('span', { class: 'avatar' + (p ? '' : ' guest'), style: `--sz:${size}px` });
+  if (p && p.color) el.style.setProperty('--c', p.color);
+  else if (p) el.style.setProperty('--c', `hsl(${hueOf(p.username || p.name || '?')} 65% 45%)`);
+  if (p && p.avatar && thumbOk(p.avatar)) el.append(h('img', { src: p.avatar, alt: '' }));
+  else if (p) el.append(initials(p.displayName || p.name || p.username || '?'));
+  else el.append(svgIcon('user'));
+  return el;
+}
+function renderAccountButton() {
+  const b = $('accountBtn');
+  b.replaceChildren(avatarEl(signedIn() ? account.profile : null, 40), h('span', { class: 'sync-dot' }));
+  b.title = signedIn() ? (account.profile.displayName + ' (@' + account.profile.username + ')') : 'Sign in or create an account';
+}
+const publicProfiles = new Map();
+async function fetchPublicProfile(username) {
+  if (!username) return null;
+  const key = username.toLowerCase();
+  if (!publicProfiles.has(key)) publicProfiles.set(key, api('/api/users/' + encodeURIComponent(username), { auth: false }).catch(() => null));
+  return publicProfiles.get(key);
+}
+
+/* ---------------- Local trophies, stats ---------------- */
+const TROPHIES = [
+  ['first-game', 'play', 'Press Start', 'Launch your first game.'],
+  ['library-5', 'grid', 'Collector', 'Have 5 games in your library.'],
+  ['library-25', 'grid', 'Archivist', 'Have 25 games in your library.'],
+  ['play-1h', 'pad', 'One More Level', 'Play for an hour in total.'],
+  ['play-10h', 'pad', 'Dedicated', 'Play for 10 hours in total.'],
+  ['marathon', 'pad', 'Marathon', 'Play one game for an hour in a single sitting.'],
+  ['night-owl', 'screen', 'Night Owl', 'Play between midnight and 4 a.m.'],
+  ['first-save', 'save', 'Safety Net', 'Make a save state.'],
+  ['save-50', 'save', 'Save Scummer', 'Make 50 save states.'],
+  ['first-load', 'load', 'Second Chance', 'Load a save state.'],
+  ['speedy', 'load', 'Fast Forward', 'Play at 2× speed or faster.'],
+  ['cheater', 'edit', 'Up Up Down Down', 'Use a cheat code.'],
+  ['art', 'image', 'Curator', 'Give a game custom cover art.'],
+  ['themes', 'sliders', 'Interior Designer', 'Try a different theme.'],
+  ['account', 'user', 'Player One', 'Create a chimiNES account.'],
+  ['avatar', 'image', 'Say Cheese', 'Set a profile picture.'],
+  ['password', 'lock', 'Locked Down', 'Protect your account with a password.'],
+  ['backup', 'cloud', 'Off-site Backup', 'Back up a game to your account.'],
+  ['netplay-host', 'globe', 'Open House', 'Host a netplay room.'],
+  ['netplay-play', 'globe', 'Player Two Has Entered', 'Play a netplay game together for a minute.'],
+  ['netplay-chat', 'chat', 'Trash Talk', 'Send a chat message in netplay.'],
+  ['ra-link', 'trophy', 'Retro Linked', 'Sign in to RetroAchievements.'],
+  ['ra-first', 'trophy', 'Achievement Get', 'Unlock a RetroAchievements achievement.'],
+  ['ra-10', 'trophy', 'Point Hunter', 'Unlock 10 RetroAchievements achievements.']
+].map(([id, icon, title, desc]) => ({ id, icon, title, desc }));
+const TROPHY = Object.fromEntries(TROPHIES.map(t => [t.id, t]));
+const achData = (() => { const a = pref.json('achievements', null); return { chimi: (a && a.chimi) || {}, ra: (a && a.ra) || {} }; })();
+const stats = (() => { const s = pref.json('stats', null); return { games: (s && s.games) || {}, saves: (s && s.saves) || 0 }; })();
+function saveAch() { pref.setJson('achievements', achData); cloud.later('ach'); if (view === 'trophies') renderTrophies(); }
+function saveStats() { pref.setJson('stats', stats); }
+function unlockTrophy(id) {
+  if (achData.chimi[id] || !TROPHY[id]) return;
+  achData.chimi[id] = Date.now(); saveAch();
+  achPopup({ kind: 'chimiNES trophy', title: TROPHY[id].title, desc: TROPHY[id].desc, icon: TROPHY[id].icon });
+}
+const popQueue = []; let popBusy = false;
+function achPopup(p) { popQueue.push(p); if (!popBusy) nextPop(); }
+function nextPop() {
+  const p = popQueue.shift(); if (!p) { popBusy = false; return; }
+  popBusy = true;
+  const el = $('achPop');
+  const badge = h('div', { class: 'badge' }, p.badge ? h('img', { src: p.badge, alt: '' }) : svgIcon(p.icon || 'trophy'));
+  el.replaceChildren(badge, h('div', {}, h('small', {}, p.kind + (p.points ? ' · ' + p.points + ' pts' : '')), h('b', {}, p.title), p.desc ? h('span', {}, p.desc) : null));
+  sfx.play('trophy', { gesture: false });
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => { el.classList.remove('show'); setTimeout(nextPop, 450); }, popQueue.length ? 2600 : 4200);
+}
+const statKey = name => String(name || '').toLowerCase();
+function gameStat(name) {
+  const k = statKey(name);
+  if (!stats.games[k]) stats.games[k] = { title: titleOf(name), playMs: 0, launches: 0, lastPlayed: 0 };
+  return stats.games[k];
+}
+const totalPlayMs = () => Object.values(stats.games).reduce((s, g) => s + (Number(g.playMs) || 0), 0);
+let playAcc = 0, sessionMs = 0, lastStatFlush = 0;
+function trackPlay(dt, t) {
+  if (!romLoaded) return;
+  playAcc += dt; sessionMs += dt;
+  if (t - lastStatFlush < 10000) return;
+  lastStatFlush = t;
+  flushPlay();
+}
+function flushPlay() {
+  if (!romLoaded || !playAcc) return;
+  const g = gameStat(currentName); g.playMs = (g.playMs || 0) + playAcc; g.lastPlayed = Date.now(); g.title = titleOf(currentName);
+  playAcc = 0; saveStats(); cloud.later('stats');
+  const total = totalPlayMs();
+  if (total >= 3600e3) unlockTrophy('play-1h');
+  if (total >= 36000e3) unlockTrophy('play-10h');
+  if (sessionMs >= 3600e3) unlockTrophy('marathon');
+  const hr = new Date().getHours(); if (hr >= 0 && hr < 4) unlockTrophy('night-owl');
+  if (speed >= 2) unlockTrophy('speedy');
+}
+function onGameLaunched(name) {
+  sessionMs = 0; playAcc = 0;
+  const g = gameStat(name); g.launches = (g.launches || 0) + 1; g.lastPlayed = Date.now(); saveStats();
+  unlockTrophy('first-game');
+  const n = (roms || []).length;
+  if (n >= 5) unlockTrophy('library-5');
+  if (n >= 25) unlockTrophy('library-25');
+}
+function onStateSaved(isAuto) {
+  if (isAuto) return;
+  stats.saves = (stats.saves || 0) + 1; saveStats();
+  unlockTrophy('first-save'); if (stats.saves >= 50) unlockTrophy('save-50');
+}
+
+/* ------------------------------------------------------------------
+   Cloud backup: ROMs, game details, achievements and play time
+   ------------------------------------------------------------------ */
+const META_KEYS = ['title', 'developer', 'year', 'genre', 'description', 'favorite', 'cover', 'banner', 'sgdbId'];
+const cloud = {
+  busy: false, timers: {}, lastSync: Number(pref.get('lastSync', 0)) || 0, error: null,
+  auto: () => pref.bool('cloudAuto', true),
+  setState(s) { $('accountBtn').dataset.sync = s || ''; },
+  later(kind, ms = 4000) {
+    if (!signedIn() || !serverReady()) return;
+    clearTimeout(this.timers[kind]);
+    this.timers[kind] = setTimeout(() => {
+      const run = kind === 'ach' ? this.pushAchievements() : kind === 'stats' ? this.pushStats() : null;
+      if (run) run.catch(() => {});
+    }, kind === 'stats' ? 120000 : ms);
+  },
+  async pushAchievements() {
+    const merged = await api('/api/sync/achievements', { method: 'PUT', body: achData });
+    if (mergeLocalAch(merged)) { pref.setJson('achievements', achData); if (view === 'trophies') renderTrophies(); }
+  },
+  async pushStats() { await api('/api/sync/stats', { method: 'PUT', body: { games: stats.games } }); },
+  async romHash(rec) {
+    if (rec.sha1 && HASH40.test(rec.sha1)) return rec.sha1;
+    const hash = await sha1Hex(rec.bytes);
+    rec.sha1 = hash;
+    await dbOp('readwrite', s => { const g = s.get(rec.name); g.onsuccess = () => { if (g.result) s.put({ ...g.result, sha1: hash }); }; });
+    return hash;
+  },
+  metaOf(rec) { const m = {}; for (const k of META_KEYS) if (rec[k] != null) m[k] = rec[k]; return m; },
+  async upload(rec) {
+    const hash = await this.romHash(rec);
+    await api('/api/roms/' + hash, { method: 'PUT', body: rec.bytes, headers: { 'Content-Type': 'application/octet-stream', 'X-Rom-Name': encodeURIComponent(rec.name) } });
+    const meta = this.metaOf(rec);
+    if (Object.keys(meta).length) await api('/api/roms/' + hash, { method: 'PATCH', body: meta });
+    unlockTrophy('backup');
+    return hash;
+  },
+  async backupRom(name) {
+    if (!signedIn() || !serverReady() || !this.auto()) return;
+    const rec = await dbOp('readonly', s => s.get(name));
+    if (!rec) return;
+    try { await this.upload(rec); refreshAccountUsage(); }
+    catch (e) { toast('Couldn’t back up ' + displayName(rec) + ': ' + errMsg(e), 'error', 'backup'); }
+  },
+  pushMetaSoon(name) {
+    if (!signedIn() || !serverReady()) return;
+    clearTimeout(this.timers['meta:' + name]);
+    this.timers['meta:' + name] = setTimeout(async () => {
+      try {
+        const rec = await dbOp('readonly', s => s.get(name)); if (!rec) return;
+        const hash = await this.romHash(rec);
+        await api('/api/roms/' + hash, { method: 'PATCH', body: this.metaOf(rec) }).catch(e => { if (e.status === 404 && this.auto()) return this.upload(rec); throw e; });
+      } catch (e) { toast('Couldn’t back up game details: ' + errMsg(e), 'error', 'backup'); }
+    }, 1500);
+  },
+  async removeRom(rec) {
+    if (!signedIn() || !serverReady()) return;
+    const hash = rec.sha1 && HASH40.test(rec.sha1) ? rec.sha1 : await sha1Hex(rec.bytes);
+    try { await api('/api/roms/' + hash, { method: 'DELETE' }); refreshAccountUsage(); }
+    catch (e) { const p = pref.json('cloudDeletes', []); if (!p.includes(hash)) p.push(hash); pref.setJson('cloudDeletes', p); }
+  },
+  // Full two-way sync: everything local goes up, everything in the account comes down.
+  async sync({ quiet = false } = {}) {
+    if (!signedIn() || !serverReady() || this.busy) return;
+    this.busy = true; this.setState('busy'); this.error = null; renderBackupStatus();
+    let up = 0, down = 0;
+    try {
+      for (const hash of pref.json('cloudDeletes', [])) await api('/api/roms/' + hash, { method: 'DELETE' }).catch(() => {});
+      pref.setJson('cloudDeletes', []);
+      const remote = await api('/api/sync');
+      // achievements + play time: union / max on both sides
+      mergeLocalAch(remote.achievements); pref.setJson('achievements', achData);
+      for (const [k, g] of Object.entries((remote.stats && remote.stats.games) || {})) {
+        const l = stats.games[k] || (stats.games[k] = { title: g.title, playMs: 0, launches: 0, lastPlayed: 0 });
+        l.playMs = Math.max(l.playMs || 0, g.playMs || 0); l.launches = Math.max(l.launches || 0, g.launches || 0); l.lastPlayed = Math.max(l.lastPlayed || 0, g.lastPlayed || 0); if (!l.title) l.title = g.title;
+      }
+      saveStats();
+      await Promise.all([this.pushAchievements(), this.pushStats()]);
+      // ROMs and their details
+      const local = await dbOp('readonly', s => s.getAll());
+      const remoteBy = new Map((remote.roms || []).map(r => [r.hash, r]));
+      const localHashes = new Set();
+      for (const rec of local) {
+        const hash = await this.romHash(rec); localHashes.add(hash);
+        const r = remoteBy.get(hash);
+        if (!r) { if (this.auto()) { await this.upload(rec); up++; } continue; }
+        if ((rec.metaAt || 0) > (r.updated || 0) + 1000) await api('/api/roms/' + hash, { method: 'PATCH', body: this.metaOf(rec) });
+        else if ((r.updated || 0) > (rec.metaAt || 0) + 1000 && r.meta) {
+          const patch = { metaAt: r.updated }; for (const k of META_KEYS) patch[k] = r.meta[k] != null ? r.meta[k] : null;
+          await dbOp('readwrite', s => { const g = s.get(rec.name); g.onsuccess = () => { if (g.result) s.put({ ...g.result, ...patch }); }; });
+        }
+      }
+      for (const r of remote.roms || []) {
+        if (localHashes.has(r.hash)) continue;
+        const res = await api('/api/roms/' + r.hash, { raw: true });
+        const buf = await res.arrayBuffer();
+        if (await sha1Hex(buf) !== r.hash) continue;
+        let name = r.name, n = 2;
+        while (local.some(x => sameRom(x.name, name))) name = stripExt(r.name) + ' (' + n++ + ').nes';
+        const rec = { name, bytes: buf, savedAt: r.added || Date.now(), sha1: r.hash, metaAt: r.updated || 0 };
+        for (const k of META_KEYS) if (r.meta && r.meta[k] != null) rec[k] = r.meta[k];
+        await dbOp('readwrite', s => s.put(rec));
+        local.push(rec); down++;
+      }
+      this.lastSync = Date.now(); pref.set('lastSync', this.lastSync);
+      await refreshData();
+      if (view === 'trophies') renderTrophies();
+      refreshAccountUsage();
+      if (!quiet || up || down) toast('Backup synced' + (up ? ' · ' + up + ' game' + (up === 1 ? '' : 's') + ' backed up' : '') + (down ? ' · ' + down + ' restored' : ''), 'ok', 'sync');
+      this.setState('');
+    } catch (e) {
+      this.error = errMsg(e); this.setState(e.status === 401 ? '' : 'error');
+      if (!quiet) toast('Backup sync failed: ' + errMsg(e), 'error', 'sync');
+    } finally { this.busy = false; renderBackupStatus(); }
+  }
+};
+const HASH40 = /^[0-9a-f]{40}$/;
+function mergeLocalAch(remote) {
+  let changed = false;
+  for (const [id, ts] of Object.entries((remote && remote.chimi) || {})) if (!achData.chimi[id] || achData.chimi[id] > ts) { achData.chimi[id] = ts; changed = true; }
+  for (const [id, r] of Object.entries((remote && remote.ra) || {})) if (!achData.ra[id]) { achData.ra[id] = r; changed = true; }
+  return changed;
+}
+async function refreshAccountUsage() {
+  if (!signedIn()) return;
+  try { const me = await api('/api/me'); Object.assign(account, me); saveAccount(); renderBackupStatus(); } catch (_) {}
+}
+
+/* ------------------------------------------------------------------
+   Account dialog: create (password optional), sign in, profile, password
+   ------------------------------------------------------------------ */
+const accountDialog = $('accountDialog');
+let accMode = 'create', accDraftAvatar = undefined, avatarTarget = null;
+$('serverUrl').value = pref.get('serverUrl', '');
+$('serverUrl').addEventListener('change', () => {
+  const v = $('serverUrl').value.trim();
+  if (v && !/^https?:\/\//.test(v)) { toast('The server URL should start with https://', 'error'); return; }
+  pref.set('serverUrl', v); publicProfiles.clear(); toast(v ? 'Server saved' : 'Using the built-in server', 'ok');
+  renderAccountDialog();
+});
+function openAccount(mode) {
+  if (mode) accMode = mode;
+  accDraftAvatar = undefined;
+  renderAccountDialog();
+  releaseAllInput();
+  if (!accountDialog.open) accountDialog.showModal();
+  if (signedIn()) refreshAccountUsage();
+}
+$('accountBtn').addEventListener('click', () => openAccount());
+$('accClose').addEventListener('click', () => accountDialog.close());
+accountDialog.addEventListener('click', e => { if (e.target === accountDialog) accountDialog.close(); });
+$('avatarFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { accDraftAvatar = await squareImage(f, 192); if (avatarTarget) avatarTarget(); } catch (err) { toast(errMsg(err), 'error'); }
+});
+// Profile pictures are cropped to a centered square and stored as a small WebP/JPEG.
+function squareImage(file, size) {
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type)) { rej(new Error('Choose an image file (PNG, JPG, WebP or GIF).')); return; }
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = size;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+      x.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      let d = c.toDataURL('image/webp', 0.86); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', 0.88);
+      res(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That image couldn’t be read.')); };
+    img.src = url;
+  });
+}
+function fieldEl(label, input, hint) { return h('label', { class: 'field' }, h('span', {}, label), input, hint ? h('small', { class: 'hint', style: 'margin:0' }, hint) : null); }
+function busyBtn(btn, fn) {
+  return async (...a) => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try { await fn(...a); } finally { btn.disabled = false; }
+  };
+}
+function picPicker(getProfile, onChange) {
+  const wrap = h('div', { class: 'acc-pic' });
+  const paint = () => {
+    const p = { ...getProfile() };
+    if (accDraftAvatar !== undefined) p.avatar = accDraftAvatar;
+    const av = avatarEl(p, 76); av.title = 'Change picture'; av.addEventListener('click', choose);
+    wrap.replaceChildren(av, h('div', { class: 'btns' },
+      h('button', { type: 'button', class: 'btn btn-sm', onclick: choose }, svgIcon('image'), p.avatar ? 'Change picture' : 'Add a picture'),
+      p.avatar ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => { accDraftAvatar = null; paint(); onChange && onChange(); } }, 'Remove') : null));
+  };
+  const choose = () => { avatarTarget = () => { paint(); onChange && onChange(); }; $('avatarFile').click(); };
+  paint();
+  return wrap;
+}
+function renderAccountDialog() {
+  const body = $('accBody');
+  const err = h('p', { class: 'acc-err', role: 'alert' });
+  const fail = e => { err.textContent = errMsg(e); sfx.play('error', { gesture: false }); };
+  if (!serverReady()) {
+    $('accTitle').textContent = 'Account';
+    body.replaceChildren(h('p', { class: 'note', style: 'margin:0 0 8px;font-size:14px' }, 'Accounts are optional. With one you get a profile, a cloud backup of your games and trophies, and your name in netplay.'),
+      h('p', { class: 'acc-err' }, NO_SERVER));
+    accountDialog.querySelector('details.adv').open = true;
+    return;
+  }
+  if (signedIn()) { renderProfilePane(body, err, fail); return; }
+  $('accTitle').textContent = accMode === 'signin' ? 'Sign in' : 'Create an account';
+  const tabs = h('div', { class: 'seg acc-tabs', role: 'tablist' },
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(accMode === 'create'), onclick: () => { accMode = 'create'; renderAccountDialog(); } }, 'Create account'),
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(accMode === 'signin'), onclick: () => { accMode = 'signin'; renderAccountDialog(); } }, 'Sign in'));
+  if (accMode === 'signin') {
+    const user = h('input', { autocomplete: 'username', maxlength: 20, required: true, spellcheck: 'false' });
+    const pass = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200, required: true });
+    const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Sign in');
+    const form = h('form', { novalidate: true }, err, fieldEl('Username', user), fieldEl('Password', pass), btn);
+    form.addEventListener('submit', busyBtn(btn, async e => {
+      e.preventDefault(); err.textContent = '';
+      if (!user.value.trim() || !pass.value) { fail(new Error('Enter your username and password.')); return; }
+      try {
+        const r = await api('/api/login', { method: 'POST', body: { username: user.value.trim(), password: pass.value }, auth: false });
+        await signedInAs(r, 'Welcome back, ' + r.profile.displayName + '!');
+      } catch (e2) { fail(e2); }
+    }));
+    body.replaceChildren(tabs, form);
+    setTimeout(() => user.focus(), 30);
+    return;
+  }
+  // Create
+  const user = h('input', { autocomplete: 'username', maxlength: 20, spellcheck: 'false', placeholder: 'letters, numbers, _' });
+  const disp = h('input', { autocomplete: 'nickname', maxlength: 40, placeholder: 'Shown to other players' });
+  const color = h('input', { type: 'color', value: '#078cff' });
+  const pass = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 200, placeholder: 'Optional' });
+  const pass2 = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 200, placeholder: 'Type it again' });
+  const draft = () => ({ username: user.value || '?', displayName: disp.value || user.value || '?', color: color.value });
+  let pic;
+  const repaint = () => { const n = picPicker(draft, null); pic.replaceWith(n); pic = n; };
+  pic = picPicker(draft, null);
+  user.addEventListener('input', repaint); disp.addEventListener('input', repaint); color.addEventListener('input', repaint);
+  const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Create account');
+  const form = h('form', { novalidate: true }, err, pic,
+    h('div', { class: 'field-row' }, fieldEl('Username', user), fieldEl('Colour', color)),
+    fieldEl('Display name', disp),
+    h('div', { class: 'field-row', style: 'grid-template-columns:1fr 1fr' }, fieldEl('Password', pass), fieldEl('Confirm password', pass2)),
+    h('p', { class: 'hint', style: 'margin:-6px 2px 14px' }, 'The password is optional. Without one, the account (and its backup) belongs to this browser only. Add one any time to sign in on other devices.'),
+    btn);
+  form.addEventListener('submit', busyBtn(btn, async e => {
+    e.preventDefault(); err.textContent = '';
+    const u = user.value.trim();
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) { fail(new Error('Pick a username of 3–20 letters, numbers or underscores.')); user.focus(); return; }
+    if (pass.value && pass.value.length < 6) { fail(new Error('Passwords need at least 6 characters.')); pass.focus(); return; }
+    if (pass.value !== pass2.value) { fail(new Error('The two passwords don’t match.')); pass2.focus(); return; }
+    try {
+      const r = await api('/api/register', { method: 'POST', auth: false, body: { username: u, displayName: disp.value.trim(), color: color.value, avatar: accDraftAvatar || null, password: pass.value || undefined } });
+      unlockTrophy('account'); if (r.profile.avatar) unlockTrophy('avatar'); if (r.hasPassword) unlockTrophy('password');
+      await signedInAs(r, 'Account created. Hi, ' + r.profile.displayName + '!');
+    } catch (e2) { fail(e2); }
+  }));
+  body.replaceChildren(tabs, h('p', { class: 'note', style: 'margin:0 0 14px;font-size:13px' }, 'Accounts are optional. You get a profile for netplay, and your games, game details, trophies and play time are backed up to it automatically.'), form);
+}
+async function signedInAs(r, msg) {
+  Object.assign(account, { token: r.token, profile: r.profile, hasPassword: r.hasPassword, usage: r.usage }); saveAccount();
+  accDraftAvatar = undefined;
+  toast(msg, 'ok', 'acct');
+  renderAccountDialog();
+  npFillName();
+  await cloud.sync({ quiet: true });
+}
+function renderBackupStatus() {
+  const el = document.getElementById('accBackup'); if (!el) return;
+  const u = account.usage || { roms: 0, bytes: 0 };
+  el.textContent = cloud.busy ? 'Syncing…' : cloud.error ? 'Last sync failed: ' + cloud.error
+    : u.roms + ' game' + (u.roms === 1 ? '' : 's') + ' (' + fmtBytes(u.bytes || 0) + ') backed up' + (cloud.lastSync ? ' · synced ' + ago(cloud.lastSync) : '');
+}
+function renderProfilePane(body, err, fail) {
+  const p = account.profile;
+  $('accTitle').textContent = 'Your account';
+  const unlocked = Object.keys(achData.chimi).length + Object.keys(achData.ra).length;
+  const raPts = Object.values(achData.ra).reduce((s, r) => s + (r.points || 0), 0);
+  const hero = h('div', { class: 'acc-hero' }, avatarEl(p, 72), h('div', { style: 'min-width:0' },
+    h('h3', {}, p.displayName), h('div', { class: 'handle' }, '@' + p.username),
+    p.bio ? h('p', { class: 'bio' }, p.bio) : null));
+  const chips = h('div', { class: 'acc-stats' },
+    h('span', { class: 'chip' }, svgIcon('trophy'), ' ' + unlocked + ' trophies'),
+    raPts ? h('span', { class: 'chip' }, raPts + ' RA points') : null,
+    h('span', { class: 'chip' }, fmtTime(totalPlayMs()) + ' played'),
+    h('span', { class: 'chip' }, account.hasPassword ? '\u{1F512} Password set' : 'No password'));
+
+  // Profile
+  const disp = h('input', { maxlength: 40, value: p.displayName || '' });
+  const bio = h('textarea', { rows: 3, maxlength: 300, placeholder: 'Favourite games, what you’re playing, anything.' }); bio.value = p.bio || '';
+  const color = h('input', { type: 'color', value: p.color || '#078cff' });
+  const pic = picPicker(() => ({ ...p, displayName: disp.value || p.username, color: color.value }), null);
+  const saveBtn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save profile');
+  const profForm = h('form', { novalidate: true, class: 'acc-section' }, h('span', { class: 'flabel' }, 'Profile'), pic,
+    h('div', { class: 'field-row' }, fieldEl('Display name', disp), fieldEl('Colour', color)), fieldEl('About you', bio), saveBtn);
+  profForm.addEventListener('submit', busyBtn(saveBtn, async e => {
+    e.preventDefault(); err.textContent = '';
+    const patch = { displayName: disp.value.trim(), bio: bio.value.trim(), color: color.value };
+    if (accDraftAvatar !== undefined) patch.avatar = accDraftAvatar;
+    try {
+      const me = await api('/api/me', { method: 'PATCH', body: patch });
+      Object.assign(account, me); saveAccount(); accDraftAvatar = undefined;
+      if (me.profile.avatar) unlockTrophy('avatar');
+      publicProfiles.delete(p.username.toLowerCase());
+      toast('Profile saved', 'ok', 'acct'); renderAccountDialog(); npFillName(); npRenderPeers();
+    } catch (e2) { fail(e2); }
+  }));
+
+  // Password
+  const cur = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200 });
+  const np1 = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 200 });
+  const np2 = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 200 });
+  const pwBtn = h('button', { class: 'btn', type: 'submit' }, svgIcon('lock'), account.hasPassword ? 'Change password' : 'Set password');
+  const pwForm = h('form', { novalidate: true, class: 'acc-section' }, h('span', { class: 'flabel' }, 'Password'),
+    account.hasPassword ? fieldEl('Current password', cur) : h('p', { class: 'hint', style: 'margin:0 0 12px' }, 'This account has no password, so it only works in this browser. Set one to sign in on other devices (and to keep your backup if this browser’s data is cleared).'),
+    h('div', { class: 'field-row', style: 'grid-template-columns:1fr 1fr' }, fieldEl('New password', np1), fieldEl('Confirm', np2)), pwBtn);
+  pwForm.addEventListener('submit', busyBtn(pwBtn, async e => {
+    e.preventDefault(); err.textContent = '';
+    if (np1.value.length < 6) { fail(new Error('Passwords need at least 6 characters.')); np1.focus(); return; }
+    if (np1.value !== np2.value) { fail(new Error('The two passwords don’t match.')); np2.focus(); return; }
+    try {
+      const had = account.hasPassword;
+      const me = await api('/api/me/password', { method: 'POST', body: { current: cur.value, password: np1.value } });
+      Object.assign(account, me); saveAccount(); unlockTrophy('password');
+      toast(had ? 'Password changed. Other browsers were signed out.' : 'Password set. You can now sign in on other devices.', 'ok', 'acct'); renderAccountDialog();
+    } catch (e2) { fail(e2); }
+  }));
+
+  // Backup
+  const auto = h('input', { type: 'checkbox', class: 'switch', id: 'cloudAutoToggle', checked: cloud.auto() });
+  auto.addEventListener('change', () => { pref.set('cloudAuto', auto.checked ? '1' : '0'); if (auto.checked) cloud.sync(); });
+  const syncBtn = h('button', { class: 'btn btn-sm', type: 'button' }, svgIcon('cloud'), 'Sync now');
+  syncBtn.addEventListener('click', busyBtn(syncBtn, () => cloud.sync()));
+  const backup = h('div', { class: 'acc-section' }, h('span', { class: 'flabel' }, 'Backup'),
+    h('div', { class: 'group' },
+      h('div', { class: 'row' }, h('label', { for: 'cloudAutoToggle' }, 'Back up games automatically', h('span', { class: 'desc' }, 'ROMs, game details and cover art. Trophies and play time always sync.')), auto),
+      h('div', { class: 'row' }, h('span', { class: 'lbl', id: 'accBackup', style: 'color:var(--muted);font-size:13px' }), syncBtn)));
+
+  // Danger zone
+  const out = h('button', { class: 'btn', type: 'button' }, 'Sign out');
+  out.addEventListener('click', busyBtn(out, async () => {
+    try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
+    if (!account.hasPassword && !confirm('This account has no password. If you sign out, you can’t sign back in to it. Sign out anyway?')) return;
+    Object.assign(account, { token: null, profile: null, hasPassword: false, usage: null }); saveAccount();
+    toast('Signed out. Your games stay in this browser.', 'info', 'acct'); accMode = 'signin'; renderAccountDialog(); npFillName();
+  }));
+  const delPw = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200, placeholder: account.hasPassword ? 'Your password' : '' });
+  const del = h('button', { class: 'btn btn-ghost danger', type: 'button' }, svgIcon('trash'), 'Delete account');
+  del.addEventListener('click', busyBtn(del, async () => {
+    err.textContent = '';
+    if (!confirm('Delete @' + p.username + ' and its whole backup? Games in this browser are kept. This can’t be undone.')) return;
+    try {
+      await api('/api/me/delete', { method: 'POST', body: { password: delPw.value } });
+      Object.assign(account, { token: null, profile: null, hasPassword: false, usage: null }); saveAccount();
+      toast('Account deleted', 'info', 'acct'); accMode = 'create'; renderAccountDialog(); npFillName();
+    } catch (e2) { fail(e2); }
+  }));
+  const danger = h('div', { class: 'acc-section' }, h('span', { class: 'flabel' }, 'Account'),
+    h('div', { class: 'inline-actions' }, out, account.hasPassword ? delPw : null, del));
+  delPw.className = 'text-input plain'; delPw.style.cssText = 'height:36px;max-width:180px';
+  body.replaceChildren(hero, chips, err, backup, profForm, pwForm, danger);
+  renderBackupStatus();
+}
+
+/* ------------------------------------------------------------------
+   RetroAchievements: login, game lookup, rcheevos-style trigger runtime
+   ------------------------------------------------------------------ */
+const RA = {
+  cfg: pref.json('ra', null), game: null, loading: 0, frameNo: 0, pingTimer: null,
+  cur: new Uint8Array(0x10000), prev: new Uint8Array(0x10000), prior: new Map(), priorWatch: []
+};
+const raOn = () => !!(RA.cfg && RA.cfg.token && serverReady() && pref.bool('raEnabled', true));
+async function raCall(params) {
+  if (!serverReady()) throw new Error(NO_SERVER);
+  let res;
+  try { res = await fetch(serverBase() + '/ra', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() }); }
+  catch (_) { throw new Error('Couldn’t reach RetroAchievements.'); }
+  let data = null; try { data = await res.json(); } catch (_) {}
+  if (!data) throw new Error('RetroAchievements sent an unreadable reply (' + res.status + ').');
+  if (data.Success === false || !res.ok) {
+    const e = new Error(data.Error || data.error || 'RetroAchievements refused the request (' + res.status + ').'); e.code = data.Code;
+    if (/token|credentials|login/i.test(e.message) && params.r !== 'login2') { RA.cfg = null; pref.setJson('ra', null); toast('RetroAchievements signed you out. Sign in again on the Trophies page.', 'error'); }
+    throw e;
+  }
+  return data;
+}
+async function raLogin(user, password) {
+  const d = await raCall({ r: 'login2', u: user, p: password });
+  RA.cfg = { user: d.User, token: d.Token, score: d.Score || 0, softScore: d.SoftcoreScore || 0, avatar: d.AvatarUrl || null };
+  pref.setJson('ra', RA.cfg);
+  unlockTrophy('ra-link');
+  if (romLoaded && nes) raStartGame(currentName);
+}
+function raLogout() { RA.cfg = null; pref.setJson('ra', null); raStopGame(); renderTrophies(); }
+function raStopGame() { RA.game = null; RA.loading++; clearInterval(RA.pingTimer); RA.pingTimer = null; }
+// The RetroAchievements hash for NES: MD5 of the ROM without its 16-byte iNES header.
+const raHashOf = bytes => md5(bytes[0] === 0x4e && bytes[1] === 0x45 && bytes[2] === 0x53 && bytes[3] === 0x1a ? bytes.subarray(16) : bytes);
+const raSetsCache = () => pref.json('raSets', {});
+async function raStartGame(name) {
+  raStopGame();
+  if (!raOn()) { if (view === 'trophies') renderTrophies(); return; }
+  const token = RA.loading;
+  const rec = romByName(name);
+  const bytes = rec && rec.bytes ? new Uint8Array(rec.bytes) : (np.rom && sameRom(np.romName, name) ? np.rom : null);
+  if (!bytes) return;
+  const hash = raHashOf(bytes);
+  RA.game = { id: 0, hash, name, loading: true, list: [] };
+  if (view === 'trophies') renderTrophies();
+  try {
+    const { user, token: t } = RA.cfg;
+    const g = await raCall({ r: 'gameid', m: hash });
+    if (token !== RA.loading) return;
+    if (!g.GameID) { RA.game = { id: 0, hash, name, loading: false, list: [] }; if (view === 'trophies') renderTrophies(); return; }
+    const [p, s] = await Promise.all([raCall({ r: 'patch', u: user, t, g: g.GameID }), raCall({ r: 'startsession', u: user, t, g: g.GameID, h: 0, m: hash, l: '12.0' })]);
+    if (token !== RA.loading) return;
+    const done = new Set([...(s.Unlocks || []), ...(s.HardcoreUnlocks || [])].map(u => Number(u.ID)));
+    const pd = p.PatchData || {};
+    const list = (pd.Achievements || []).filter(a => Number(a.Flags) === 3).map(a => {
+      const item = { id: Number(a.ID), title: a.Title || '', desc: a.Description || '', points: Number(a.Points) || 0,
+        badge: a.BadgeURL || ('https://media.retroachievements.org/Badge/' + a.BadgeName + '.png'),
+        lockedBadge: a.BadgeLockedURL || ('https://media.retroachievements.org/Badge/' + a.BadgeName + '_lock.png'),
+        unlocked: done.has(Number(a.ID)), trigger: null, error: null };
+      if (done.has(item.id) && !achData.ra[item.id]) achData.ra[item.id] = { unlockedAt: Date.now(), gameId: pd.ID, game: pd.Title, title: item.title, description: item.desc, points: item.points, badge: item.badge };
+      if (!item.unlocked) { try { item.trigger = raParseTrigger(String(a.MemAddr || '')); } catch (e) { item.error = errMsg(e); } }
+      return item;
+    });
+    saveAch();
+    RA.prior.clear(); RA.priorWatch = [];
+    for (const a of list) if (a.trigger) raWatchPriors(a.trigger);
+    RA.game = { id: pd.ID, title: pd.Title, icon: pd.ImageIconURL || null, hash, name, loading: false, list };
+    const cache = raSetsCache();
+    cache[pd.ID] = { title: pd.Title, icon: pd.ImageIconURL || null, list: list.map(({ id, title, desc, points, badge, lockedBadge }) => ({ id, title, desc, points, badge, lockedBadge })), seen: Date.now() };
+    const keys = Object.keys(cache).sort((a, b) => cache[b].seen - cache[a].seen); for (const k of keys.slice(40)) delete cache[k];
+    pref.setJson('raSets', cache);
+    RA.cur.fill(0); RA.prev.fill(0); RA.frameNo = 0;
+    const got = list.filter(a => a.unlocked).length;
+    toast('RetroAchievements: ' + pd.Title + ' · ' + got + ' of ' + list.length + ' unlocked', 'info', 'ra', 3600);
+    RA.pingTimer = setInterval(() => { if (RA.game && RA.game.id && raOn()) raCall({ r: 'ping', u: RA.cfg.user, t: RA.cfg.token, g: RA.game.id }).catch(() => {}); }, 120000);
+    raFlushPending();
+  } catch (e) {
+    if (token !== RA.loading) return;
+    RA.game = { id: 0, hash, name, loading: false, list: [], error: errMsg(e) };
+    toast('RetroAchievements: ' + errMsg(e), 'error', 'ra');
+  }
+  if (view === 'trophies') renderTrophies();
+}
+async function raAward(a) {
+  a.unlocked = true; a.trigger = null;
+  const g = RA.game;
+  achData.ra[a.id] = { unlockedAt: Date.now(), gameId: g.id, game: g.title, title: a.title, description: a.desc, points: a.points, badge: a.badge };
+  saveAch();
+  achPopup({ kind: 'Achievement unlocked', title: a.title, desc: a.desc, badge: a.badge, points: a.points });
+  unlockTrophy('ra-first'); if (Object.keys(achData.ra).length >= 10) unlockTrophy('ra-10');
+  const job = { a: a.id, m: g.hash, at: Date.now() };
+  try { await raSendAward(job); }
+  catch (e) {
+    const q = pref.json('raPending', []); q.push(job); pref.setJson('raPending', q.slice(-200));
+    toast('Achievement saved; it will be sent to RetroAchievements later (' + errMsg(e) + ')', 'error', 'ra');
+  }
+}
+async function raSendAward(job) {
+  const { user, token } = RA.cfg;
+  const params = { r: 'awardachievement', u: user, t: token, a: job.a, h: 0, m: job.m };
+  const secs = Math.floor((Date.now() - job.at) / 1000);
+  if (secs > 10) { params.o = secs; params.v = md5(String(job.a) + user + '0' + String(job.a) + String(secs)); }
+  else params.v = md5(String(job.a) + user + '0');
+  try { await raCall(params); }
+  catch (e) { if (/already/i.test(errMsg(e))) return; throw e; }
+}
+async function raFlushPending() {
+  const q = pref.json('raPending', []); if (!q.length || !raOn()) return;
+  const left = [];
+  for (const job of q) { try { await raSendAward(job); } catch (_) { left.push(job); } }
+  pref.setJson('raPending', left);
+}
+
+// ---- trigger parser (MemAddr syntax) ----
+const RA_SIZE = { h: 8, x: 32, w: 24, m: 'b0', n: 'b1', o: 'b2', p: 'b3', q: 'b4', r: 'b5', s: 'b6', t: 'b7', l: 'lo', u: 'hi', k: 'bc', g: '32be', i: '16be', j: '24be' };
+const RA_CMP = new Set(['=', '!=', '<', '<=', '>', '>=']);
+const RA_MOD = new Set(['*', '/', '&', '^', '%', '+', '-']);
+function raParseTrigger(src) {
+  let i = 0;
+  const s = src, fail = m => { throw new Error(m + ' (at ' + i + ')'); };
+  const num = re => { const m = re.exec(s.slice(i)); if (!m) fail('Bad number'); i += m[0].length; return m[0]; };
+  function operand() {
+    const c = s[i];
+    if (c === '{') { const e = s.indexOf('}', i); if (e < 0) fail('Bad variable'); const n = s.slice(i + 1, e).toLowerCase(); i = e + 1; if (n === 'recall') return { k: 'recall' }; fail('Unsupported variable'); }
+    if (c === 'h' || c === 'H') { i++; return { k: 'c', v: parseInt(num(/^[0-9a-f]+/i), 16) >>> 0 }; }
+    if ((c === 'f' || c === 'F') && !/[a-z]/i.test(s[i + 1] || '')) { i++; return { k: 'c', v: parseFloat(num(/^[-+]?\d+(\.\d+)?/)) }; }
+    if (c === 'v' || c === 'V') { i++; return { k: 'c', v: parseInt(num(/^[-+]?\d+/), 10) }; }
+    if (c === '+' || c === '-') return { k: 'c', v: parseInt(num(/^[-+]\d+/), 10) };
+    if (/[0-9]/.test(c) && !(c === '0' && /[xX]/.test(s[i + 1] || ''))) return { k: 'c', v: Number(num(/^\d+/)) >>> 0 };
+    let type = 'v';
+    if (/[dpb~]/i.test(c)) { type = c.toLowerCase(); i++; }
+    if ((s[i] === 'f' || s[i] === 'F')) fail('Floating-point memory isn’t used on the NES');
+    if (!(s[i] === '0' && /[xX]/.test(s[i + 1] || ''))) fail('Bad operand');
+    i += 2;
+    let size;
+    if (s[i] === ' ') { size = 16; i++; }
+    else if (RA_SIZE[(s[i] || '').toLowerCase()] && !/[0-9a-f]/i.test(s[i]) ) { size = RA_SIZE[s[i].toLowerCase()]; i++; }
+    else size = 16;
+    return { k: 'm', type, size, addr: parseInt(num(/^[0-9a-f]+/i), 16) };
+  }
+  function condition() {
+    const c = { flag: '', op1: null, op: null, op2: null, req: 0, hits: 0 };
+    if (/[a-z]/i.test(s[i] || '') && s[i + 1] === ':') { c.flag = s[i].toUpperCase(); i += 2; }
+    c.op1 = operand();
+    const two = s.slice(i, i + 2), one = s[i];
+    if (two === '!=' || two === '<=' || two === '>=' || two === '==') { c.op = two === '==' ? '=' : two; i += 2; }
+    else if (one && ('=<>' + '*/&^%+-').includes(one)) { c.op = one; i++; }
+    if (c.op) c.op2 = operand();
+    if (s[i] === '(' || s[i] === '.') { const close = s[i] === '(' ? ')' : '.'; i++; c.req = Number(num(/^\d+/)); if (s[i] !== close) fail('Bad hit count'); i++; }
+    return c;
+  }
+  const groups = [];
+  let cur = [];
+  if (s.length) {
+    while (i <= s.length) {
+      if (s[i] === 'S' && i === 0) { groups.push(cur); cur = []; i++; continue; }
+      cur.push(condition());
+      if (i >= s.length) break;
+      if (s[i] === '_') { i++; continue; }
+      if (s[i] === 'S') { groups.push(cur); cur = []; i++; continue; }
+      fail('Unexpected “' + s[i] + '”');
+    }
+  }
+  groups.push(cur);
+  // Classify like rcheevos: whole chains (combining + final condition) go into pause / reset / hit-target / measured / other.
+  const COMBINE = new Set(['A', 'B', 'I', 'C', 'D', 'N', 'O', 'K', 'Z']);
+  const build = list => {
+    const g = { pause: [], reset: [], hit: [], measured: [], other: [], paused: false, all: list };
+    let chain = [];
+    for (const c of list) {
+      chain.push(c);
+      if (COMBINE.has(c.flag)) continue;
+      const cls = c.flag === 'P' ? 'pause' : c.flag === 'R' ? 'reset' : (c.flag === 'M' || c.flag === 'Q' || c.flag === 'G') ? 'measured' : c.req ? 'hit' : 'other';
+      g[cls].push(...chain); chain = [];
+    }
+    g.other.push(...chain);
+    return g;
+  };
+  const all = groups.map(build);
+  return { core: all[0], alts: all.slice(1), state: 'waiting', hasHits: false, measured: 0, target: 0 };
+}
+function raWatchPriors(trig) {
+  for (const g of [trig.core, ...trig.alts]) for (const c of g.all) for (const op of [c.op1, c.op2]) if (op && op.k === 'm' && op.type === 'p') RA.priorWatch.push(op);
+}
+// ---- memory ----
+function raSnapshot() {
+  const m = nes.cpu.mem, t = RA.prev; RA.prev = RA.cur; RA.cur = t;
+  for (let a = 0; a < 0x800; a++) t[a] = m[a];
+  for (let a = 0x6000; a < 0x8000; a++) t[a] = m[a];
+}
+function raByte(snap, a) {
+  a &= 0xffff;
+  if (a < 0x2000) return snap[a & 0x7ff];
+  if (a >= 0x6000 && a < 0x8000) return snap[a];
+  if (a >= 0x8000) return nes.cpu.mem[a] & 255;
+  return 0;
+}
+function raSized(snap, a, size) {
+  const b = x => raByte(snap, a + x);
+  switch (size) {
+    case 8: return b(0);
+    case 16: return b(0) | (b(1) << 8);
+    case 24: return b(0) | (b(1) << 8) | (b(2) << 16);
+    case 32: return (b(0) | (b(1) << 8) | (b(2) << 16) | (b(3) << 24)) >>> 0;
+    case '16be': return (b(0) << 8) | b(1);
+    case '24be': return (b(0) << 16) | (b(1) << 8) | b(2);
+    case '32be': return ((b(0) << 24) | (b(1) << 16) | (b(2) << 8) | b(3)) >>> 0;
+    case 'lo': return b(0) & 15;
+    case 'hi': return b(0) >> 4;
+    case 'bc': { let v = b(0), n = 0; while (v) { n += v & 1; v >>= 1; } return n; }
+    default: return (b(0) >> Number(size[1])) & 1; // b0..b7
+  }
+}
+const RA_MASK = { 8: 0xff, 16: 0xffff, 24: 0xffffff, 32: 0xffffffff, '16be': 0xffff, '24be': 0xffffff, '32be': 0xffffffff, lo: 15, hi: 15, bc: 15 };
+function raPriorOf(op, addr) {
+  const key = op.size + ':' + addr;
+  let e = RA.prior.get(key);
+  const v = raSized(RA.cur, addr, op.size);
+  if (!e) { e = { last: v, prior: 0, frame: RA.frameNo }; RA.prior.set(key, e); return 0; }
+  if (e.frame !== RA.frameNo) { e.frame = RA.frameNo; if (v !== e.last) { e.prior = e.last; e.last = v; } }
+  return e.prior;
+}
+function raRead(op, off, es) {
+  if (!op) return 0;
+  if (op.k === 'c') return op.v;
+  if (op.k === 'recall') return es.recall;
+  const addr = (op.addr + off) >>> 0;
+  switch (op.type) {
+    case 'd': return raSized(RA.prev, addr, op.size);
+    case 'p': return raPriorOf(op, addr);
+    case 'b': { let v = raSized(RA.cur, addr, op.size), out = 0, mul = 1; while (v) { out += (v & 15) * mul; mul *= 10; v >>>= 4; } return out; }
+    case '~': return (~raSized(RA.cur, addr, op.size) & (RA_MASK[op.size] != null ? RA_MASK[op.size] : 1)) >>> 0;
+    default: return raSized(RA.cur, addr, op.size);
+  }
+}
+function raModify(c, v1, off, es) {
+  if (!c.op || !RA_MOD.has(c.op)) return v1;
+  const v2 = raRead(c.op2, off, es);
+  switch (c.op) {
+    case '*': return v1 * v2;
+    case '/': return v2 ? Math.floor(v1 / v2) : 0;
+    case '&': return (v1 & v2) >>> 0;
+    case '^': return (v1 ^ v2) >>> 0;
+    case '%': return v2 ? v1 % v2 : 0;
+    case '+': return v1 + v2;
+    case '-': return v1 - v2;
+  }
+  return v1;
+}
+function raCompare(a, b, op) {
+  switch (op) { case '=': return a === b; case '!=': return a !== b; case '<': return a < b; case '<=': return a <= b; case '>': return a > b; case '>=': return a >= b; }
+  return a !== 0;
+}
+// ---- condition evaluation (mirrors rcheevos' rc_condset.c) ----
+function raNoAddHits(c, valid, es) {
+  if (es.resetNext) { es.wasCondReset = es.wasCondReset || c.hits !== 0; c.hits = 0; valid = false; }
+  else {
+    valid = (valid && es.andNext) || es.orNext;
+    if (valid) {
+      es.hasHits = true;
+      if (!c.req) c.hits++;
+      else if (c.hits < c.req) { c.hits++; valid = c.hits === c.req; }
+    } else if (c.hits > 0) { es.hasHits = true; valid = c.hits === c.req; }
+  }
+  es.andNext = true; es.orNext = false;
+  return valid;
+}
+function raTotalHits(c, es) { let t = c.hits; if (c.req) t = Math.max(0, c.hits + es.addHits); es.addHits = 0; return t; }
+function raEvalCond(c, valid, es) {
+  let v = raNoAddHits(c, valid, es);
+  if (es.addHits !== 0 && c.req) v = raTotalHits(c, es) >= c.req;
+  es.resetNext = false;
+  return v;
+}
+function raRun(list, es, shortCircuit) {
+  let acc = 0, addr = 0;
+  for (const c of list) {
+    const off = addr; addr = 0;
+    const v1 = raRead(c.op1, off, es);
+    if (c.flag === 'I') { addr = raModify(c, v1, off, es) >>> 0; continue; }
+    if (c.flag === 'A') { acc += raModify(c, v1, off, es); continue; }
+    if (c.flag === 'B') { acc -= raModify(c, v1, off, es); continue; }
+    if (c.flag === 'K') { es.recall = acc + raModify(c, v1, off, es); acc = 0; continue; }
+    const left = acc + (c.op && RA_MOD.has(c.op) ? raModify(c, v1, off, es) : v1); acc = 0;
+    const valid = c.op && RA_CMP.has(c.op) ? raCompare(left, raRead(c.op2, off, es), c.op) : left !== 0;
+    switch (c.flag) {
+      case 'P': {
+        const v = raEvalCond(c, valid, es);
+        if (v) { es.isPaused = true; es.isTrue = es.isPrimed = false; es.stop = true; }
+        else if (!c.req) c.hits = 0;
+        break;
+      }
+      case 'R': { if (raEvalCond(c, valid, es)) { es.isTrue = es.isPrimed = false; es.wasReset = true; es.stop = true; } break; }
+      case 'T': { es.isTrue = raEvalCond(c, valid, es) && es.isTrue; break; }
+      case 'M': case 'G': {
+        if (!c.req) { const v = raEvalCond(c, valid, es); es.isTrue = es.isTrue && v; es.isPrimed = es.isPrimed && v; es.measured = left; es.target = c.op2 && c.op2.k === 'c' ? c.op2.v : 0; es.fromHits = false; }
+        else { raNoAddHits(c, valid, es); const t = raTotalHits(c, es), v = t >= c.req; es.isTrue = es.isTrue && v; es.isPrimed = es.isPrimed && v; es.measured = t; es.target = c.req; es.fromHits = true; es.resetNext = false; }
+        break;
+      }
+      case 'Q': { const v = raEvalCond(c, valid, es); es.isTrue = es.isTrue && v; es.isPrimed = es.isPrimed && v; es.canMeasure = es.canMeasure && v; break; }
+      case 'C': raNoAddHits(c, valid, es); es.addHits += c.hits; es.resetNext = false; break;
+      case 'D': raNoAddHits(c, valid, es); es.addHits -= c.hits; es.resetNext = false; break;
+      case 'Z': es.resetNext = raNoAddHits(c, valid, es); break;
+      case 'N': es.andNext = raNoAddHits(c, valid, es); break;
+      case 'O': es.orNext = raNoAddHits(c, valid, es); break;
+      default: { const v = raEvalCond(c, valid, es); es.isTrue = es.isTrue && v; es.isPrimed = es.isPrimed && v; }
+    }
+    if (es.stop && shortCircuit) break;
+  }
+}
+function raTestGroup(g, es) {
+  Object.assign(es, { measured: null, target: 0, fromHits: false, addHits: 0, isTrue: true, isPrimed: true, isPaused: false, canMeasure: true, andNext: true, orNext: false, resetNext: false, stop: false });
+  if (g.pause.length) { raRun(g.pause, es, true); g.paused = es.isPaused; if (g.paused) return false; }
+  if (g.reset.length) { es.stop = false; raRun(g.reset, es, false); }
+  if (g.hit.length && !es.wasReset) raRun(g.hit, es, false);
+  if (g.measured.length) {
+    if (es.wasReset) for (const c of g.measured) c.hits = 0;
+    raRun(g.measured, es, false);
+    if (es.measured != null && (!es.canMeasure || (es.fromHits && es.wasReset))) es.measured = 0;
+  }
+  if (g.other.length && (es.isTrue || !es.wasReset)) raRun(g.other, es, false);
+  return es.isTrue;
+}
+function raResetHits(t) { for (const g of [t.core, ...t.alts]) for (const c of g.all) c.hits = 0; }
+function raTestTrigger(t) {
+  if (t.state === 'triggered') return 'inactive';
+  const es = { wasReset: false, hasHits: false, wasCondReset: false, recall: 0 };
+  let ret = raTestGroup(t.core, es), paused = es.isPaused, primed = es.isPrimed;
+  let measured = es.measured, target = es.target;
+  if (t.alts.length) {
+    let sub = false, subPaused = true, subPrimed = false;
+    for (const g of t.alts) {
+      if (raTestGroup(g, es)) sub = true;
+      subPaused = subPaused && es.isPaused; subPrimed = subPrimed || es.isPrimed;
+      if (es.measured != null && (measured == null || es.measured > measured)) { measured = es.measured; target = es.target; }
+    }
+    ret = ret && sub; primed = primed && subPrimed; paused = paused || subPaused;
+  }
+  if (!paused && measured != null) { t.measured = measured; t.target = target; }
+  if (es.wasReset) {
+    raResetHits(t);
+    if (t.hasHits) { t.hasHits = false; if (t.state === 'primed') t.state = 'active'; return 'reset'; }
+    es.hasHits = false; primed = false;
+  } else if (ret) {
+    if (t.state === 'waiting') { raResetHits(t); t.hasHits = false; return 'waiting'; }
+    t.state = 'triggered'; return 'triggered';
+  }
+  t.hasHits = es.hasHits;
+  t.state = paused ? 'paused' : primed ? 'primed' : 'active';
+  return t.state;
+}
+// Runs after every emulated frame.
+function raFrame() {
+  const g = RA.game;
+  if (!g || !g.list.length || !nes || !nes.cpu) return;
+  RA.frameNo++;
+  raSnapshot();
+  if (RA.frameNo < 2) return; // need one frame of history for deltas
+  for (const op of RA.priorWatch) raPriorOf(op, op.addr);
+  if (cheatsActive()) return; // achievements pause while cheats are on
+  for (const a of g.list) {
+    if (a.unlocked || !a.trigger) continue;
+    if (raTestTrigger(a.trigger) === 'triggered') raAward(a);
+  }
+}
+const cheatsActive = () => (typeof genieCheats !== 'undefined' && genieCheats.length > 0) || (typeof ramCheats !== 'undefined' && ramCheats.size > 0);
+
+/* ---------------- Trophies page ---------------- */
+function trophyCard({ got, badge, icon, title, desc, when, points, progress }) {
+  return h('div', { class: 'trophy' + (got ? ' got' : '') },
+    h('div', { class: 'badge' }, badge ? h('img', { src: got ? badge : badge, alt: '', loading: 'lazy' }) : svgIcon(icon || 'trophy')),
+    h('div', { style: 'min-width:0' },
+      points ? h('span', { class: 'pts' }, points + ' pts') : null,
+      h('b', {}, title), h('small', {}, desc),
+      progress ? h('div', { class: 'prog', title: progress[0] + ' / ' + progress[1] }, h('i', { style: 'width:' + Math.min(100, progress[0] / progress[1] * 100) + '%' })) : null,
+      when ? h('div', { class: 'when' }, 'Unlocked ' + ago(when)) : null));
+}
+function renderTrophies() {
+  const chimiGot = TROPHIES.filter(t => achData.chimi[t.id]).length;
+  const raList = Object.entries(achData.ra).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.unlockedAt - a.unlockedAt);
+  const raPts = raList.reduce((s, r) => s + (r.points || 0), 0);
+  $('trophySummary').replaceChildren(
+    h('span', { class: 'chip' }, chimiGot + ' / ' + TROPHIES.length + ' chimiNES'),
+    h('span', { class: 'chip' }, raList.length + ' RetroAchievements'),
+    h('span', { class: 'chip' }, raPts + ' points'),
+    signedIn() ? h('span', { class: 'chip' }, svgIcon('cloud'), ' Backed up') : null);
+  // RetroAchievements account card
+  const card = $('raCard');
+  if (RA.cfg && RA.cfg.token) {
+    const on = h('input', { type: 'checkbox', class: 'switch', id: 'raEnabledToggle', checked: pref.bool('raEnabled', true) });
+    on.addEventListener('change', () => { pref.set('raEnabled', on.checked ? '1' : '0'); if (on.checked && romLoaded) raStartGame(currentName); else if (!on.checked) { raStopGame(); renderTrophies(); } });
+    card.replaceChildren(h('h3', {}, h('span', { style: 'display:flex;align-items:center;gap:10px' },
+      RA.cfg.avatar ? h('img', { src: RA.cfg.avatar, alt: '', style: 'width:34px;height:34px;border-radius:8px' }) : svgIcon('trophy'),
+      h('span', {}, 'RetroAchievements: ' + RA.cfg.user, h('small', { style: 'display:block;color:var(--muted);font-weight:500' }, 'Softcore mode · ' + (RA.cfg.softScore || 0) + ' points when you signed in'))),
+      h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => { if (confirm('Sign out of RetroAchievements?')) raLogout(); } }, 'Sign out')),
+      h('div', { class: 'group' }, h('div', { class: 'row' }, h('label', { for: 'raEnabledToggle' }, 'Earn achievements while playing', h('span', { class: 'desc' }, 'Unlocks are sent to retroachievements.org. Cheats pause them.')), on)));
+  } else {
+    const err = h('p', { class: 'acc-err' });
+    const u = h('input', { autocomplete: 'username', maxlength: 40, spellcheck: 'false' }), p = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 200 });
+    const btn = h('button', { class: 'btn btn-primary', type: 'submit', style: 'height:38px' }, 'Sign in');
+    const form = h('form', { class: 'ra-form', novalidate: true }, fieldEl('RetroAchievements username', u), fieldEl('Password', p), btn);
+    form.addEventListener('submit', busyBtn(btn, async e => {
+      e.preventDefault(); err.textContent = '';
+      try { await raLogin(u.value.trim(), p.value); toast('Signed in to RetroAchievements', 'ok'); renderTrophies(); }
+      catch (e2) { err.textContent = errMsg(e2); sfx.play('error', { gesture: false }); }
+    }));
+    card.replaceChildren(h('h3', {}, h('span', {}, 'RetroAchievements')),
+      h('p', { class: 'note', style: 'margin:0 0 12px' }, 'Sign in with a free ', h('a', { href: 'https://retroachievements.org/createaccount.php', target: '_blank', rel: 'noopener noreferrer' }, 'retroachievements.org'), ' account to earn real achievements in thousands of NES games. Your password goes only to RetroAchievements; chimiNES keeps just a login token in this browser.'),
+      serverReady() ? form : h('p', { class: 'acc-err' }, NO_SERVER), err);
+  }
+  // Current game
+  const cur = $('raCurrent');
+  const g = RA.game;
+  if (!romLoaded) cur.replaceChildren(emptyList('trophy', 'Start a game to see its achievements.'));
+  else if (!raOn()) cur.replaceChildren(emptyList('trophy', RA.cfg ? 'Achievements are switched off.' : 'Sign in to RetroAchievements above to earn achievements in ' + titleOf(currentName) + '.'));
+  else if (!g || g.loading) cur.replaceChildren(emptyList('trophy', 'Looking up ' + titleOf(currentName) + ' on RetroAchievements…'));
+  else if (g.error) cur.replaceChildren(emptyList('trophy', 'Couldn’t load achievements: ' + g.error));
+  else if (!g.id || !g.list.length) cur.replaceChildren(emptyList('trophy', 'RetroAchievements has no achievements for this exact ROM (hash ' + g.hash.slice(0, 8) + '…). Sets are made for specific ROM versions.'));
+  else {
+    const got = g.list.filter(a => a.unlocked);
+    const head = h('div', { class: 'ra-game' }, g.icon ? h('img', { src: g.icon, alt: '' }) : null, h('div', {}, h('b', {}, g.title),
+      h('small', {}, got.length + ' of ' + g.list.length + ' unlocked · ' + got.reduce((s, a) => s + a.points, 0) + ' / ' + g.list.reduce((s, a) => s + a.points, 0) + ' points' + (cheatsActive() ? ' · paused while cheats are on' : ''))));
+    const sorted = [...g.list].sort((a, b) => (b.unlocked - a.unlocked));
+    cur.replaceChildren(head, h('div', { class: 'trophy-grid' }, sorted.map(a => trophyCard({
+      got: a.unlocked, badge: a.unlocked ? a.badge : a.lockedBadge, title: a.title, desc: a.desc + (a.error ? ' (unsupported: ' + a.error + ')' : ''), points: a.points,
+      when: a.unlocked && achData.ra[a.id] ? achData.ra[a.id].unlockedAt : null,
+      progress: !a.unlocked && a.trigger && a.trigger.target > 1 && a.trigger.measured > 0 ? [a.trigger.measured, a.trigger.target] : null }))));
+  }
+  $('raCurrentTitle').textContent = romLoaded ? titleOf(currentName) + ' · RetroAchievements' : 'This game · RetroAchievements';
+  $('chimiGrid').replaceChildren(...TROPHIES.map(t => trophyCard({ got: !!achData.chimi[t.id], icon: t.icon, title: t.title, desc: t.desc, when: achData.chimi[t.id] })));
+  $('raUnlocked').replaceChildren(...(raList.length ? raList.map(r => trophyCard({ got: true, badge: r.badge, title: r.title, desc: (r.game ? r.game + ' — ' : '') + (r.description || ''), points: r.points, when: r.unlockedAt })) : [emptyList('trophy', 'No RetroAchievements yet.')]));
+}
+
+/* ------------------------------------------------------------------
+   Netplay: rooms over a WebSocket relay, lockstep input sync
+   ------------------------------------------------------------------
+   Both players run the same ROM from the same state. Each frame, a player's
+   input is sent for a frame a few frames ahead (the input delay); a frame is
+   only emulated once both players' inputs for it are known, so every machine
+   computes exactly the same game. A RAM hash is compared every 2 seconds and
+   the host resends its state if anything drifts. */
+const NP_HASH_EVERY = 120;
+const np = {
+  ws: null, connected: false, me: null, slot: 0, role: null, room: null, peers: [], code: null,
+  running: false, sess: 0, frame: 0, delay: 4, p2: false, epochPaused: false,
+  inputs: { 1: new Map(), 2: new Map() }, known: { 1: -1, 2: -1 }, pend: [], lastFlushFrame: 0,
+  local: { 1: new Set(), 2: new Set() }, hashes: new Map(), remoteHashes: new Map(), lastResync: 0,
+  rom: null, romName: '', romHash: '', romTitle: '', acks: new Map(), parts: new Map(), rtt: 0, peerRtt: new Map(),
+  pingTimer: null, waitingSince: 0, playedMs: 0, applying: false, lastLobby: 0
+};
+const isHost = () => np.role === 'host';
+const npDefaultName = () => (account.profile && account.profile.displayName) || pref.get('npName', '') || 'Player';
+function npFillName() { const el = $('npName'); if (!el) return; el.value = signedIn() ? account.profile.displayName : pref.get('npName', ''); el.disabled = signedIn(); el.title = signedIn() ? 'Your account’s display name' : ''; }
+$('npName').addEventListener('change', () => pref.set('npName', $('npName').value.trim().slice(0, 32)));
+function npSend(msg) { if (np.ws && np.ws.readyState === 1) np.ws.send(JSON.stringify(msg)); }
+// Large messages (ROMs, save states) are split so each WebSocket message stays small.
+function npSendBig(msg) {
+  const s = JSON.stringify(msg), size = 240000;
+  if (s.length <= size) { npSend(msg); return; }
+  const id = Math.random().toString(36).slice(2), n = Math.ceil(s.length / size);
+  for (let i = 0; i < n; i++) npSend({ t: 'part', id, i, n, d: s.slice(i * size, (i + 1) * size), to: msg.to });
+}
+function npSys(text) { npLog(null, text); }
+function npLog(from, text) {
+  const log = $('npLog');
+  const row = from ? h('div', { class: 'np-msg' }, h('b', { style: from.color ? 'color:' + from.color : '' }, from.name), text) : h('div', { class: 'np-msg sys' }, text);
+  log.append(row); while (log.children.length > 200) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+  if (from && np.running) npHudLine(from.name + ': ' + text);
+  else if (from && view !== 'netplay') toast(from.name + ': ' + text, 'info', null, 4000);
+}
+function npHudLine(text) {
+  const hud = $('npHud'), line = h('div', { class: 'line' }, text);
+  hud.append(line);
+  const lines = hud.querySelectorAll('.line'); if (lines.length > 4) lines[0].remove();
+  setTimeout(() => line.remove(), 8200);
+}
+function npStatus(text) { $('npStatus').textContent = text || ''; }
+const peerById = id => np.peers.find(p => p.id === id);
+
+async function npRefreshRooms() {
+  const box = $('npRooms');
+  if (!serverReady()) { box.replaceChildren(h('p', { class: 'acc-err' }, NO_SERVER)); return; }
+  box.replaceChildren(h('div', { class: 'np-sub' }, 'Loading…'));
+  try {
+    const { rooms } = await api('/netplay/rooms', { auth: false });
+    np.lastLobby = Date.now();
+    box.replaceChildren(...(rooms.length ? rooms.map(r => h('div', { class: 'np-room' },
+      h('div', { style: 'min-width:0' }, h('b', {}, r.name), h('small', {}, (r.game || 'No game picked yet') + ' · hosted by ' + r.host + ' · ' + r.players + '/2 players' + (r.watchers ? ' · ' + r.watchers + ' watching' : '') + (r.playing ? ' · playing' : ''))),
+      h('div', { class: 'inline-actions' },
+        r.players < 2 ? h('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: () => npJoin(r.code) }, 'Join') : null,
+        h('button', { type: 'button', class: 'btn btn-sm', onclick: () => npJoin(r.code, true) }, 'Watch')))) : [emptyList('globe', 'No public rooms right now. Host one!')]));
+  } catch (e) { box.replaceChildren(h('p', { class: 'acc-err' }, errMsg(e))); }
+}
+function npFillGames() {
+  const opts = (roms || []).slice().sort((a, b) => displayName(a).localeCompare(displayName(b))).map(r => h('option', { value: r.name }, displayName(r)));
+  for (const id of ['npGame', 'npRoomGameSel']) {
+    const sel = $(id), prev = sel.value;
+    sel.replaceChildren(...(opts.length ? opts.map(o => o.cloneNode(true)) : [h('option', { value: '' }, 'Add a game to your library first')]));
+    sel.value = prev && romByName(prev) ? prev : (romLoaded && romByName(currentName) ? romByName(currentName).name : (opts[0] ? opts[0].value : ''));
+  }
+}
+function renderNetplay() {
+  npFillName(); npFillGames();
+  const inRoom = !!np.ws;
+  $('npSetup').hidden = inRoom; $('npRoomView').hidden = !inRoom;
+  if (!$('npRoomName').value) $('npRoomName').placeholder = npDefaultName() + '’s room';
+  if (!inRoom) { if (Date.now() - np.lastLobby > 5000) npRefreshRooms(); return; }
+  $('npRoomCode').textContent = np.code || '------';
+  $('npRoomTitle').textContent = (np.room && np.room.name) || 'Room';
+  $('npRoomGame').textContent = np.room && np.room.game ? 'Game: ' + np.room.game : 'No game picked yet';
+  $('npHostControls').hidden = !isHost();
+  if (isHost()) {
+    $('npRoomPublic').checked = !!(np.room && np.room.public);
+    $('npStartLabel').textContent = np.running ? 'Restart for everyone' : 'Start game';
+    $('npEnd').hidden = !np.running;
+    $('npFromState').disabled = !(romLoaded && nes);
+  }
+  $('npGoPlay').hidden = !np.running;
+  npRenderPeers();
+}
+function npRenderPeers() {
+  if (!np.ws) return;
+  const box = $('npPeers');
+  const sorted = [...np.peers].sort((a, b) => (a.slot || 9) - (b.slot || 9));
+  box.replaceChildren(...sorted.map(p => {
+    const prof = { username: p.user || p.name, name: p.name, displayName: p.name, color: p.color };
+    const av = avatarEl(prof, 38);
+    if (p.user) fetchPublicProfile(p.user).then(pp => { if (pp && pp.avatar && av.isConnected) av.replaceWith(avatarEl({ ...pp }, 38)); });
+    const rtt = p.id === (np.me && np.me.id) ? np.rtt : np.peerRtt.get(p.id);
+    const slotTag = h('span', { class: 'np-slot' + (p.slot === 1 ? ' p1' : p.slot === 2 ? ' p2' : '') }, p.slot ? 'P' + p.slot : 'WATCH');
+    const acts = h('div', { class: 'inline-actions' });
+    if (isHost() && p.role !== 'host') {
+      acts.append(p.slot === 2 ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => npSend({ t: 'slot', id: p.id, slot: 0 }) }, 'Make spectator')
+        : h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => npSend({ t: 'slot', id: p.id, slot: 2 }) }, 'Make Player 2'),
+        h('button', { type: 'button', class: 'btn btn-sm btn-ghost danger', onclick: () => { if (confirm('Remove ' + p.name + ' from the room?')) npSend({ t: 'kick', id: p.id }); } }, 'Remove'));
+    }
+    return h('div', { class: 'np-peer' }, slotTag, av, h('div', { class: 'who' }, h('b', {}, p.name + (np.me && p.id === np.me.id ? ' (you)' : '')),
+      h('small', {}, (p.role === 'host' ? 'Host' : p.slot === 2 ? 'Player 2' : 'Watching') + (p.user ? ' · @' + p.user : ' · guest') + (rtt ? ' · ' + Math.round(rtt) + ' ms' : ''))), acts);
+  }));
+}
+function npConnect(code, { host = false, watch = false, roomName = '', game = '', isPublic = false } = {}) {
+  return new Promise((resolve, reject) => {
+    const q = new URLSearchParams({ name: npDefaultName() });
+    if (signedIn()) q.set('user', account.profile.username);
+    if (account.profile && account.profile.color) q.set('color', account.profile.color);
+    if (host) { q.set('host', '1'); q.set('room', roomName); q.set('game', game); q.set('public', isPublic ? '1' : '0'); }
+    if (watch) q.set('watch', '1');
+    const url = serverBase().replace(/^http/, 'ws') + '/netplay/ws/' + code + '?' + q;
+    let ws;
+    try { ws = new WebSocket(url); } catch (e) { reject(new Error('Couldn’t open a connection to the server.')); return; }
+    let welcomed = false;
+    ws.onmessage = ev => {
+      let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+      if (msg.t === 'welcome') { welcomed = true; resolve(); }
+      npOnMessage(msg);
+    };
+    ws.onclose = ev => {
+      if (!welcomed) { reject(new Error(host ? 'Couldn’t create the room. Try again.' : 'Couldn’t join: the room doesn’t exist, is full, or has closed.')); return; }
+      if (np.ws === ws) npClosed(ev.reason || 'Disconnected from the room.');
+    };
+    np.ws = ws; np.code = code;
+  });
+}
+async function npHost() {
+  if (!serverReady()) { toast(NO_SERVER, 'error'); return; }
+  const game = romByName($('npGame').value);
+  if (!game) { toast('Pick a game from your library to host.', 'error'); return; }
+  if (!signedIn()) { const n = $('npName').value.trim(); if (!n) { toast('Enter a name so other players know who you are.', 'error'); $('npName').focus(); return; } pref.set('npName', n.slice(0, 32)); }
+  try {
+    const { code } = await api('/netplay/rooms', { method: 'POST', auth: false });
+    await npConnect(code, { host: true, roomName: $('npRoomName').value.trim() || npDefaultName() + '’s room', game: displayName(game), isPublic: $('npPublic').checked });
+    $('npRoomGameSel').value = game.name;
+    unlockTrophy('netplay-host');
+    npSys('Room created. Share the code ' + code + ' or the invite link with a friend.');
+    renderNetplay();
+  } catch (e) { npReset(); toast(errMsg(e), 'error'); }
+}
+async function npJoin(code, watch = false) {
+  code = String(code || '').trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) { toast('Room codes are 6 letters and numbers.', 'error'); return; }
+  if (!serverReady()) { toast(NO_SERVER, 'error'); return; }
+  if (np.ws) await npLeave(true);
+  if (!signedIn() && !pref.get('npName', '')) { const n = ($('npName').value || '').trim() || prompt('What name should other players see?', 'Player'); if (!n) return; pref.set('npName', n.slice(0, 32)); }
+  if (view !== 'netplay') showView('netplay');
+  try { await npConnect(code, { watch }); npSys('Joined room ' + code + '.'); renderNetplay(); }
+  catch (e) { npReset(); toast(errMsg(e), 'error'); renderNetplay(); }
+}
+async function npLeave(quiet) {
+  const ws = np.ws;
+  npStop(false);
+  np.ws = null;
+  try { ws && ws.close(1000, 'Left'); } catch (_) {}
+  npReset();
+  if (!quiet) toast('Left the room');
+  renderNetplay();
+}
+function npReset() {
+  clearInterval(np.pingTimer);
+  Object.assign(np, { ws: null, me: null, slot: 0, role: null, room: null, peers: [], code: null, running: false, pingTimer: null });
+  $('npLog').replaceChildren(); npStatus('');
+  $('tabNetplay').classList.remove('live');
+  npSyncHud();
+}
+function npClosed(reason) {
+  const wasRunning = np.running;
+  npStop(false);
+  npReset();
+  toast(reason, wasRunning ? 'error' : 'info');
+  renderNetplay();
+}
+function npOnMessage(msg) {
+  switch (msg.t) {
+    case 'welcome':
+      np.me = { id: msg.you }; np.slot = msg.slot; np.role = msg.role; np.room = msg.room; np.peers = msg.peers;
+      $('tabNetplay').classList.add('live');
+      clearInterval(np.pingTimer);
+      np.pingTimer = setInterval(() => npSend({ t: 'ping', ts: performance.now() }), 2000);
+      npSend({ t: 'ping', ts: performance.now() });
+      if (!isHost()) npStatus('Waiting for the host to start a game…');
+      return;
+    case 'pong': {
+      const r = performance.now() - msg.ts; np.rtt = np.rtt ? np.rtt * 0.7 + r * 0.3 : r;
+      npSend({ t: 'lat', ms: Math.round(np.rtt) }); npSyncHud();
+      return;
+    }
+    case 'lat': np.peerRtt.set(msg.from, msg.ms); if (view === 'netplay') npRenderPeers(); return;
+    case 'room': np.room = msg.room; if (view === 'netplay') renderNetplay(); return;
+    case 'peers': {
+      const before = new Set(np.peers.map(p => p.id));
+      const oldP2 = np.peers.find(p => p.slot === 2);
+      np.peers = msg.peers;
+      const mine = np.peers.find(p => np.me && p.id === np.me.id); if (mine) np.slot = mine.slot;
+      for (const p of np.peers) if (!before.has(p.id) && before.size) npSys(p.name + ' joined' + (p.slot === 2 ? ' as Player 2.' : ' to watch.'));
+      if (msg.left) { const name = (oldP2 && oldP2.id === msg.left) ? oldP2.name : 'A player'; npSys(name + ' left.'); }
+      if (isHost() && np.running) {
+        const p2 = np.peers.find(p => p.slot === 2);
+        const changed = (!!p2 !== np.p2) || (oldP2 && p2 && oldP2.id !== p2.id);
+        if (msg.joined) npOfferRom(msg.joined);
+        else if (changed) { if (!p2) npSys('Player 2 left. You can keep playing; whoever becomes Player 2 joins in.'); npHostSync('players changed'); }
+      }
+      if (view === 'netplay') renderNetplay(); else npRenderPeers();
+      npSyncHud();
+      return;
+    }
+    case 'kicked': toast('The host removed you from the room.', 'error'); return;
+    case 'closed': npClosed(msg.reason || 'The room closed.'); return;
+    case 'chat': { const p = peerById(msg.from); npLog({ name: p ? p.name : 'Someone', color: p && p.color }, String(msg.text || '').slice(0, 300)); return; }
+    case 'part': {
+      const key = msg.from + ':' + msg.id; let e = np.parts.get(key);
+      if (!e) { e = { n: msg.n, got: 0, d: new Array(msg.n) }; np.parts.set(key, e); }
+      if (e.d[msg.i] == null) { e.d[msg.i] = msg.d; e.got++; }
+      if (e.got === e.n) { np.parts.delete(key); let full; try { full = JSON.parse(e.d.join('')); } catch (_) { return; } full.from = msg.from; full.fromSlot = msg.fromSlot; npOnMessage(full); }
+      return;
+    }
+    case 'rom': npOnRomOffer(msg); return;
+    case 'romdata': npOnRomData(msg); return;
+    case 'romack': npOnRomAck(msg); return;
+    case 'needsync': if (isHost() && np.running && msg.sess === np.sess) npHostSync('a player is catching up'); return;
+    case 'sync': npApplySync(msg); return;
+    case 'in': npOnInputs(msg); return;
+    case 'h': npOnHash(msg); return;
+    case 'pause': if (msg.sess === np.sess && np.running) { np.applying = true; setPaused(!!msg.on); np.applying = false; const p = peerById(msg.from); npHudLine((p ? p.name : 'Someone') + (msg.on ? ' paused' : ' resumed')); } return;
+    case 'end': if (msg.sess === np.sess) { npStop(true); npSys('The host ended the session.'); renderNetplay(); } return;
+  }
+}
+
+// ---- starting a session (host) ----
+async function npStartSession() {
+  const game = romByName($('npRoomGameSel').value);
+  if (!game) { toast('Pick a game from your library.', 'error'); return; }
+  const fromState = $('npFromState').checked && romLoaded && nes && sameRom(currentName, game.name);
+  if ($('npFromState').checked && !fromState) toast('“Continue my game” needs that game running. Starting fresh instead.', 'info');
+  const bytes = new Uint8Array(game.bytes);
+  const state = fromState ? JSON.parse(JSON.stringify(nes.toJSON())) : null;
+  np.sess = (np.sess || 0) + 1 + Math.floor(Math.random() * 1000);
+  np.rom = bytes; np.romName = game.name; np.romTitle = displayName(game); np.romHash = await sha1Hex(bytes);
+  np.acks = new Map();
+  npSend({ t: 'meta', game: np.romTitle, playing: true });
+  const others = np.peers.filter(p => p.id !== np.me.id);
+  npStatus(others.length ? 'Sending ' + np.romTitle + ' to the room…' : 'Starting…');
+  for (const p of others) npOfferRom(p.id);
+  // Wait for Player 2 (up to 45 s) so the game doesn't start without them.
+  const p2 = np.peers.find(p => p.slot === 2);
+  const t0 = Date.now();
+  while (p2 && !np.acks.get(p2.id) && Date.now() - t0 < 45000 && np.ws) await new Promise(r => setTimeout(r, 150));
+  if (!np.ws) return;
+  if (p2 && !np.acks.get(p2.id)) toast(p2.name + ' isn’t ready yet; they’ll join in when the game arrives.', 'info');
+  np.pendingState = state;
+  npHostSync('start', true);
+}
+function npOfferRom(peerId) { npSend({ t: 'rom', to: peerId, sess: np.sess, hash: np.romHash, name: np.romName, title: np.romTitle, size: np.rom.length }); }
+async function npOnRomOffer(msg) {
+  np.sess = msg.sess;
+  const have = await npFindRom(msg.hash);
+  if (have) { np.rom = new Uint8Array(have.bytes); np.romName = have.name; np.romHash = msg.hash; np.romTitle = msg.title; npSend({ t: 'romack', to: msg.from, sess: msg.sess, have: true }); npStatus('Got ' + msg.title + '. Starting…'); }
+  else { npStatus('Downloading ' + msg.title + ' from the host (' + fmtBytes(msg.size) + ')…'); npSend({ t: 'romack', to: msg.from, sess: msg.sess, have: false }); }
+  np.offer = msg;
+}
+async function npFindRom(hash) {
+  const all = await dbOp('readonly', s => s.getAll()).catch(() => []);
+  for (const r of all) { try { if (await cloud.romHash(r) === hash) return r; } catch (_) {} }
+  return null;
+}
+async function npOnRomData(msg) {
+  try {
+    const bytes = b64ToBytes(msg.b64);
+    if (await sha1Hex(bytes) !== msg.hash) throw new Error('The game arrived damaged.');
+    let name = msg.name;
+    const clash = romByName(name);
+    if (clash) name = stripExt(name) + ' (netplay).nes';
+    await dbOp('readwrite', s => s.put({ name, bytes: bytes.buffer, savedAt: Date.now(), sha1: msg.hash, title: msg.title && msg.title !== stripExt(msg.name) ? msg.title : undefined }));
+    await refreshData();
+    np.rom = bytes; np.romName = name; np.romHash = msg.hash; np.romTitle = msg.title;
+    npSend({ t: 'romack', to: msg.from, sess: msg.sess, have: true });
+    npStatus('Got ' + msg.title + ' (added to your library). Starting…');
+    cloud.backupRom(name);
+  } catch (e) { npStatus('Couldn’t receive the game: ' + errMsg(e)); }
+}
+function npOnRomAck(msg) {
+  if (!isHost() || msg.sess !== np.sess) return;
+  if (msg.have) { np.acks.set(msg.from, true); if (np.running) npHostSync('a player joined'); return; }
+  npSendBig({ t: 'romdata', to: msg.from, sess: np.sess, hash: np.romHash, name: np.romName, title: np.romTitle, b64: bytesToB64(np.rom), late: np.running });
+}
+
+// ---- sync (start, resync, late join): everybody reloads the same state at the same frame ----
+function npAutoDelay() {
+  const sel = $('npDelay').value;
+  if (sel !== 'auto') return clamp(Number(sel) || 4, 1, 12);
+  const p2 = np.peers.find(p => p.slot === 2);
+  const other = p2 ? (np.peerRtt.get(p2.id) || np.rtt) : np.rtt;
+  const oneWay = ((np.rtt || 60) + (other || 60)) / 2 + 6;
+  return clamp(Math.ceil(oneWay / (1000 / 60)) + 2, 2, 10);
+}
+function npRuns(slot, from, to) {
+  const out = []; const m = np.inputs[slot];
+  for (let f = from; f <= to; f++) { const v = m.get(f) || 0; if (out.length && out[out.length - 1][1] === v) out[out.length - 1][0] = f; else out.push([f, v]); }
+  return out;
+}
+function npHostSync(reason, fresh = false) {
+  if (!isHost() || !np.rom) return;
+  const p2 = np.peers.find(p => p.slot === 2);
+  let F, state;
+  if (fresh) {
+    np.delay = npAutoDelay();
+    F = 0; state = np.pendingState || null; np.pendingState = null;
+    np.inputs = { 1: new Map(), 2: new Map() }; np.known = { 1: -1, 2: -1 };
+  } else {
+    if (!np.running || !nes) return;
+    if (performance.now() - np.lastResync < 400) { clearTimeout(np.resyncTimer); np.resyncTimer = setTimeout(() => npHostSync(reason), 450); return; }
+    F = np.frame; state = JSON.parse(JSON.stringify(nes.toJSON()));
+  }
+  np.lastResync = performance.now();
+  if (state) delete state.romData;
+  const end = F + np.delay - 1;
+  const inputs = {};
+  for (const s of [1, 2]) {
+    if (s === 2 && !p2) { inputs[s] = []; continue; }
+    for (let f = Math.max(F, np.known[s] + 1); f <= end; f++) np.inputs[s].set(f, 0); // zero-fill so the new delay window is covered
+    if (np.known[s] < end) np.known[s] = end;
+    inputs[s] = npRuns(s, F, np.known[s]);
+  }
+  const msg = { t: 'sync', sess: np.sess, frame: F, state, delay: np.delay, p2: !!p2, inputs: { 1: inputs[1], 2: inputs[2] }, start: F, hash: np.romHash, name: np.romName, title: np.romTitle, reason, fresh };
+  npSendBig(msg);
+  msg.from = np.me.id;
+  npApplySync(msg);
+}
+function npApplySync(msg) {
+  if (!np.rom || msg.hash !== np.romHash) { if (!isHost()) npStatus('Waiting for the game to arrive…'); return; }
+  const first = !np.running || msg.fresh;
+  const prevFrame = np.running && !msg.fresh ? np.frame : msg.frame;
+  try {
+    const next = newNES(), bin = romBinary(np.rom);
+    next.loadROM(bin);
+    if (msg.state) { const st = JSON.parse(JSON.stringify(msg.state)); st.romData = bin; next.fromJSON(st); }
+    releaseAllInput();
+    nes = next; input.reset(); romLoaded = true; currentName = np.romName; currentSize = np.rom.length;
+    clearAudio(); frameDirty = true; clearAmbient(); resetCheats();
+  } catch (e) { toast('Netplay: couldn’t start the game: ' + errMsg(e), 'error'); return; }
+  np.sess = msg.sess; np.delay = msg.delay; np.p2 = !!msg.p2;
+  if (msg.fresh) { np.inputs = { 1: new Map(), 2: new Map() }; np.known = { 1: -1, 2: -1 }; }
+  for (const s of [1, 2]) {
+    let f = msg.start;
+    for (const [end, mask] of msg.inputs[s] || []) { for (; f <= end; f++) np.inputs[s].set(f, mask); }
+    if (f - 1 > np.known[s]) np.known[s] = f - 1;
+  }
+  np.frame = msg.frame; np.pend = []; np.lastFlushFrame = msg.frame;
+  np.hashes.clear(); np.remoteHashes.clear();
+  np.running = true; np.waitingSince = 0;
+  // Catch up to where this machine already was (inputs for those frames are known).
+  if (!msg.fresh && prevFrame > msg.frame) {
+    for (let f = msg.frame; f < prevFrame && npReady(); f++) { npBeforeFrame(true); nes.frame(); np.frame++; }
+  }
+  lastTick = 0; acc = 0; speed = 1;
+  if (first) {
+    $('gameTitle').textContent = titleOf(np.romName); document.title = titleOf(np.romName) + ' · chimiNES';
+    paused = false; syncPlayUI(); onGameLaunched(np.romName);
+    raStartGame(np.romName);
+    npStatus('Playing ' + np.romTitle + (np.slot ? ' as Player ' + np.slot : ' (watching)') + ' · input delay ' + np.delay + ' frames');
+    npSys((msg.fresh ? 'Game started: ' : 'Synced: ') + np.romTitle + '.');
+    autoPaused = false; showView('play');
+    sfx.play('launch', { gesture: false });
+    np.playedMs = 0;
+  } else if (msg.reason === 'desync') npHudLine('Resynced with the host');
+  syncPlayUI(); npSyncHud();
+  if (view === 'netplay') renderNetplay();
+}
+function npStop(announce) {
+  if (!np.running) return;
+  np.running = false;
+  if (nes && nes.controllers) for (const p of [1, 2]) nes.controllers[p].state.fill(0x40); // nothing stays held down
+  input.reset(); releaseAllInput();
+  if (isHost() && announce !== false && np.ws) { npSend({ t: 'end', sess: np.sess }); npSend({ t: 'meta', playing: false }); }
+  if (romLoaded) setPaused(true);
+  npStatus(isHost() ? 'Session ended. Start again whenever you like.' : 'Session ended. You can keep playing on your own from here.');
+  npSyncHud();
+}
+
+// ---- inputs ----
+const npMaskFrom = set => { let m = 0; for (const b of set) m |= 1 << b; return m; };
+function npLocalMask() { return np.slot ? (npMaskFrom(np.local[1]) | npMaskFrom(np.local[2])) & 0xff : 0; }
+function npReady() {
+  const f = np.frame;
+  if (np.known[1] < f) return false;
+  if (np.p2 && np.known[2] < f) return false;
+  return true;
+}
+function npOnInputs(msg) {
+  if (msg.sess !== np.sess || !np.running) return;
+  const s = msg.s === 2 ? 2 : 1;
+  let f = msg.start;
+  for (const [end, mask] of msg.r) {
+    for (; f <= end; f++) if (f > np.known[s]) { np.inputs[s].set(f, mask); np.known[s] = f; }
+  }
+}
+function npFlush() {
+  if (!np.pend.length) return;
+  npSend({ t: 'in', sess: np.sess, s: np.slot, start: np.pendStart, r: np.pend });
+  np.pend = [];
+}
+// Called before each emulated frame: queue our input for frame + delay, then apply both players' inputs.
+function npBeforeFrame(replay) {
+  const f = np.frame;
+  if (!replay && np.slot && (np.slot === 1 || np.p2)) {
+    const target = f + np.delay, m = npLocalMask(), s = np.slot;
+    for (let t = np.known[s] + 1; t <= target; t++) {
+      np.inputs[s].set(t, m); np.known[s] = t;
+      if (!np.pend.length) np.pendStart = t;
+      const last = np.pend[np.pend.length - 1];
+      if (last && last[1] === m) last[0] = t; else np.pend.push([t, m]);
+    }
+    if (np.pend.length > 1 || f - np.lastFlushFrame >= 2) { npFlush(); np.lastFlushFrame = f; }
+  }
+  for (const p of [1, 2]) {
+    const m = p === 2 && !np.p2 ? 0 : (np.inputs[p].get(f) || 0);
+    const st = nes.controllers[p].state;
+    for (let b = 0; b < 8; b++) st[b] = (m >> b) & 1 ? 0x41 : 0x40;
+  }
+  if (!replay && f % NP_HASH_EVERY === 0 && f > 0) {
+    const hsh = npStateHash();
+    np.hashes.set(f, hsh);
+    if (!isHost() && np.slot) npSend({ t: 'h', sess: np.sess, f, h: hsh });
+    if (isHost()) { const r = np.remoteHashes.get(f); if (r != null && r !== hsh) npHostSync('desync'); }
+    for (const k of np.hashes.keys()) if (k < f - 3600) np.hashes.delete(k);
+  }
+  if (f % 300 === 0) for (const p of [1, 2]) for (const k of np.inputs[p].keys()) { if (k < f - 600) np.inputs[p].delete(k); else break; }
+}
+function npStateHash() {
+  const m = nes.cpu.mem; let x = 0x811c9dc5;
+  for (let i = 0; i < 0x800; i++) { x ^= m[i]; x = Math.imul(x, 16777619); }
+  const c = nes.cpu; for (const v of [c.REG_ACC, c.REG_X, c.REG_Y, c.REG_SP, c.REG_PC]) { x ^= v & 0xffff; x = Math.imul(x, 16777619); }
+  return x >>> 0;
+}
+function npOnHash(msg) {
+  if (!isHost() || msg.sess !== np.sess || !np.running) return;
+  const mine = np.hashes.get(msg.f);
+  if (mine == null) { np.remoteHashes.set(msg.f, msg.h); return; }
+  if (mine !== msg.h) npHostSync('desync');
+}
+// How many frames to run this tick: catch up when behind the other player.
+function npExtraFrames() {
+  const other = np.slot === 2 ? 1 : 2;
+  if (np.slot === 0 || (other === 2 && !np.p2)) return np.slot === 0 ? Math.max(0, np.known[1] - np.delay - np.frame) : 0;
+  const theirFrame = np.known[other] - np.delay;
+  return Math.max(0, theirFrame - np.frame - 1);
+}
+function npSyncHud() {
+  const hud = $('npHud');
+  const on = np.running;
+  hud.hidden = !on;
+  $('npChatBtn').hidden = !np.ws;
+  if (!on) { hud.replaceChildren(); return; }
+  let bar = hud.querySelector('.bar');
+  if (!bar) { bar = h('div', { class: 'bar' }, h('i'), h('span')); hud.prepend(bar); }
+  const waiting = np.waitingSince && performance.now() - np.waitingSince > 250;
+  bar.classList.toggle('wait', !!waiting);
+  bar.lastChild.textContent = (np.slot ? 'P' + np.slot : 'Watching') + ' · ' + (np.rtt ? Math.round(np.rtt) + ' ms' : '…') + ' · delay ' + np.delay + (waiting ? ' · waiting for ' + (np.slot === 1 ? 'Player 2' : 'the host') + '…' : '');
+}
+let npHudT = 0;
+function npTick(t, dt) {
+  if (!np.running) return;
+  if (t - npHudT > 250) { npHudT = t; npSyncHud(); }
+  if (np.p2 && !paused) { np.playedMs += dt; if (np.playedMs > 60000) unlockTrophy('netplay-play'); }
+}
+// Chat
+function npChat(text) {
+  text = String(text || '').trim().slice(0, 300);
+  if (!text || !np.ws) return;
+  npSend({ t: 'chat', text });
+  npLog({ name: npDefaultName(), color: account.profile && account.profile.color }, text);
+  unlockTrophy('netplay-chat');
+}
+$('npChatForm').addEventListener('submit', e => { e.preventDefault(); npChat($('npChatInput').value); $('npChatInput').value = ''; });
+$('npChatBtn').addEventListener('click', () => { const f = $('npInChat'); f.hidden = !f.hidden; if (!f.hidden) { releaseAllInput(); $('npInChatInput').focus(); } });
+$('npInChat').addEventListener('submit', e => { e.preventDefault(); npChat($('npInChatInput').value); $('npInChatInput').value = ''; $('npInChat').hidden = true; $('npInChatInput').blur(); });
+$('npInChatInput').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { $('npInChat').hidden = true; e.target.blur(); } });
+$('npHostBtn').addEventListener('click', busyBtn($('npHostBtn'), npHost));
+$('npJoinForm').addEventListener('submit', e => { e.preventDefault(); npJoin($('npCode').value); });
+$('npCode').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+$('npRefresh').addEventListener('click', npRefreshRooms);
+$('npLeave').addEventListener('click', () => { if (!np.running || confirm(isHost() ? 'Close the room for everyone?' : 'Leave the room?')) npLeave(); });
+$('npGoPlay').addEventListener('click', () => showView('play'));
+$('npStart').addEventListener('click', busyBtn($('npStart'), npStartSession));
+$('npEnd').addEventListener('click', () => { npStop(true); renderNetplay(); });
+$('npRoomPublic').addEventListener('change', () => npSend({ t: 'meta', public: $('npRoomPublic').checked }));
+const inviteLink = () => location.origin + location.pathname + '?join=' + np.code;
+const copyText = (text, what) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast(what + ' copied', 'ok'), () => prompt('Copy this:', text));
+$('npCopyCode').addEventListener('click', () => copyText(np.code, 'Room code'));
+$('npCopyLink').addEventListener('click', () => copyText(inviteLink(), 'Invite link'));
+window.addEventListener('beforeunload', () => { if (np.ws) try { np.ws.close(1000, 'Left'); } catch (_) {} });
+// Blocks actions that would make the players' games different.
+function npGuard(what) {
+  if (!np.running) return false;
+  toast(what + ' isn’t available during netplay' + (isHost() ? '' : ' (only the host can change the game)') + '.', 'info', 'npguard');
+  return true;
+}
+
+/* ---------------- Boot for online features ---------------- */
+renderAccountButton();
+if (signedIn() && serverReady()) setTimeout(() => cloud.sync({ quiet: true }), 1500);
+setInterval(() => { if (signedIn() && serverReady() && !document.hidden) cloud.sync({ quiet: true }); }, 10 * 60e3);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { flushPlay(); if (signedIn() && serverReady()) cloud.pushStats().catch(() => {}); } });
+raFlushPending();
+{
+  const join = new URLSearchParams(location.search).get('join');
+  if (join) { history.replaceState(null, '', location.pathname); setTimeout(() => npJoin(join), 300); }
+}
+// For automated tests only: off unless localStorage chimiNES_debug is "1".
+if (pref.get('debug', '') === '1') window.chimiDebug = { np, RA, achData, get nes() { return nes; }, get paused() { return paused; } };
 
 /* ------------------------------------------------------------------
    Input: keyboard, gamepads, touch, Zapper
@@ -3186,6 +4973,7 @@ const input = (() => {
     const C = jsnes.Controller, want = new Set(held[p].keys());
     for (const [a, b] of [[C.BUTTON_LEFT, C.BUTTON_RIGHT], [C.BUTTON_UP, C.BUTTON_DOWN]])
       if (want.has(a) && want.has(b)) want.delete((since[p].get(a) || 0) >= (since[p].get(b) || 0) ? b : a);
+    if (np.running) { np.local[p] = want; return; } // netplay applies inputs itself, frame by frame
     for (const b of [...applied[p]]) if (!want.has(b)) { nes.buttonUp(p, b); applied[p].delete(b); }
     for (const b of want) if (!applied[p].has(b)) { nes.buttonDown(p, b); applied[p].add(b); }
   }
@@ -3437,9 +5225,11 @@ $('pauseBtn').addEventListener('click', () => { resumeAudio(); togglePause(); })
 $('pauseVeil').addEventListener('click', () => { resumeAudio(); sfx.play('resume'); setPaused(false); });
 function resetGame() {
   if (!nes || !romLoaded) return;
+  if (np.running && !isHost()) { npGuard('Resetting'); return; }
   releaseAllInput(); clearAudio(); nes.reset();
   for (const c of genieCheats) c.injected = c.original = null;
   setPaused(false); toast('Console reset');
+  if (np.running) npHostSync('the host reset the game');
 }
 $('exportStatesBtn').addEventListener('click', async () => { try { await exportAllStates(); } catch (e) { toast(errMsg(e), 'error'); } });
 $('importStateBtn').addEventListener('click', () => $('stateFile').click());
@@ -3449,6 +5239,7 @@ $('stateFile').addEventListener('change', async e => {
 });
 
 function setSpeed(v, announce) {
+  if (np.running && Number(v) !== 1) { npGuard('Changing speed'); speed = 1; return; }
   speed = clamp(Number(v) || 1, 0.25, 4);
   if (!SPEED_OPTIONS.includes(speed)) speed = 1;
   pref.set('speed', speed); acc = 0;
@@ -3666,7 +5457,7 @@ function applyTheme() {
     [['--tbg', 2], ['--tpanel', 3], ['--tline', 4], ['--tacc', 5], ['--tacc2', 6], ['--ttext', 7]].forEach(([v, i]) => c.style.setProperty(v, t[i]));
     c.innerHTML = '<span class="tprev"><i></i><span><b></b><b></b><em></em></span></span><span class="tname"></span>';
     c.querySelector('.tname').textContent = t[1];
-    c.addEventListener('click', () => { themeId = t[0]; pref.set('theme', themeId); applyTheme(); });
+    c.addEventListener('click', () => { themeId = t[0]; pref.set('theme', themeId); applyTheme(); unlockTrophy('themes'); });
     grid.append(c);
   }
 }

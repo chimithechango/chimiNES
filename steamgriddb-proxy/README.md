@@ -1,8 +1,12 @@
 # SteamGridDB proxy for chimiNES
 
-SteamGridDB's API can't be called straight from a web page (it doesn't send
-CORS headers), so chimiNES talks to it through this tiny Cloudflare Worker.
-It only forwards SteamGridDB API calls and SteamGridDB CDN images.
+**Optional.** chimiNES works without this: it reaches SteamGridDB with
+libcurl.js through a Wisp proxy (set under Account → Advanced), so players only
+need to paste their API key in Settings → Artwork.
+
+Deploy this Worker if you'd rather use your own relay. SteamGridDB's API
+doesn't send CORS headers, so a web page can't call it directly; this Worker
+only forwards SteamGridDB API calls and SteamGridDB CDN images.
 
 ## Deploy (free Cloudflare account)
 
@@ -12,13 +16,8 @@ npx wrangler deploy
 ```
 
 Wrangler prints a URL like `https://chimines-sgdb-proxy.<you>.workers.dev`.
-Put it in `DEFAULT_SGDB_PROXY` in `index.html` (search for that name) and
-publish. Players then only need to paste their own API key in
-Settings → Artwork. Each player's key is sent with their own requests; the
-Worker stores nothing.
-
-(Players can also point chimiNES at a different relay under
-Settings → Artwork → Advanced.)
+Paste it in chimiNES under Settings → Artwork → Advanced. Each player's key is
+sent with their own requests; the Worker stores nothing.
 
 ## API key
 

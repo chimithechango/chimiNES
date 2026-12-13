@@ -1306,7 +1306,7 @@ dialog.modal.account .modal-body{flex:1;min-height:0}
       <p class="note">That’s all you need. Get a free key at <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener noreferrer">steamgriddb.com → Preferences → API</a> (sign in with Steam), paste it above and press <b>Test connection</b>. The key is stored only in this browser.</p>
       <details class="adv">
         <summary>Advanced: custom relay</summary>
-        <p class="note">chimiNES reaches SteamGridDB through a small relay, because SteamGridDB doesn’t accept calls straight from web pages. A relay is built in; to use your own instead, deploy the Worker in the repo’s <code>steamgriddb-proxy</code> folder and paste its URL here. Leave empty to use the built-in one.</p>
+        <p class="note">SteamGridDB doesn’t accept calls straight from web pages, so chimiNES tunnels them through the Wisp proxy set under Account → Advanced (encrypted end to end, so the proxy can’t see your key). To use your own relay instead, deploy the Worker in the repo’s <code>steamgriddb-proxy</code> folder and paste its URL here. Leave empty to use the Wisp proxy.</p>
         <div class="field" style="margin:10px 0 0"><input class="text-input plain" id="sgdbProxy" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-relay.workers.dev"></div>
       </details>
       <div class="gtitle">Automatic artwork</div>
@@ -2570,23 +2570,32 @@ $('gameForm').addEventListener('submit', async e => {
 $('heroInfo').addEventListener('click', () => { if (heroName) openGameDialog(heroName); });
 
 /* ---------------- SteamGridDB artwork ---------------- */
-// SteamGridDB can't be called directly from a web page (no CORS headers), so
-// requests go through a tiny relay. The site owner deploys steamgriddb-proxy/
-// once and puts its URL here; players then only need their own API key.
-const DEFAULT_SGDB_PROXY = '';
+// SteamGridDB can't be called directly from a web page (no CORS headers). By
+// default chimiNES makes the request with libcurl.js through the same Wisp
+// proxy as RetroAchievements (TLS end to end, so the proxy never sees the key).
+// A custom relay (steamgriddb-proxy/) can be set under Settings → Artwork → Advanced.
+const SGDB_API = 'https://www.steamgriddb.com/api/v2';
 const sgdb = { key: pref.get('sgdbKey', ''), proxy: pref.get('sgdbProxy', '') };
-const proxyBase = () => (sgdb.proxy.trim() || DEFAULT_SGDB_PROXY).replace(/\/+$/, '');
+const proxyBase = () => sgdb.proxy.trim().replace(/\/+$/, '');
 const sgdbReady = () => !!(sgdb.key.trim() || sgdb.proxy.trim());
+// fetch() through the custom relay if there is one, otherwise libcurl.js over Wisp.
+async function sgdbFetch(url, headers = {}) {
+  if (proxyBase()) return fetch(url, { headers });
+  const lc = await withTimeout(loadCurl(), 30000, 'Loading libcurl.js');
+  return withTimeout(lc.fetch(url, { headers }), 30000, 'The request');
+}
 async function sgdbGet(path) {
   if (!sgdbReady()) throw new Error('Add your free SteamGridDB API key in Settings → Artwork first.');
-  if (!proxyBase()) throw new Error('This copy of chimiNES has no SteamGridDB relay set up yet. The site owner needs to deploy steamgriddb-proxy (or add your own relay under Settings → Artwork → Advanced).');
-  let r;
-  try { r = await fetch(proxyBase() + '/api/v2' + path, { headers: sgdb.key.trim() ? { Authorization: 'Bearer ' + sgdb.key.trim() } : {} }); }
-  catch (_) {
-    throw new Error(sgdb.proxy.trim() ? 'Couldn’t reach your custom SteamGridDB relay. Check the URL under Settings → Artwork → Advanced.'
-      : 'Couldn’t reach SteamGridDB. Check your connection and try again.');
+  const key = sgdb.key.trim();
+  let r, text = '';
+  try {
+    r = await sgdbFetch((proxyBase() ? proxyBase() + '/api/v2' : SGDB_API) + path, key ? { Authorization: 'Bearer ' + key } : {});
+    text = await r.text();
+  } catch (e) {
+    throw new Error(proxyBase() ? 'Couldn’t reach your custom SteamGridDB relay. Check the URL under Settings → Artwork → Advanced.'
+      : 'Couldn’t reach SteamGridDB through the Wisp proxy (' + errMsg(e) + '). Try again, or pick another Wisp server under Account → Advanced.');
   }
-  let body = null; try { body = await r.json(); } catch (_) {}
+  let body = null; try { body = JSON.parse(text); } catch (_) {}
   if (r.status === 401 || r.status === 403) throw new Error('SteamGridDB didn’t accept the API key. Check it in Settings → Artwork.');
   if (r.status === 404) return [];
   if (!r.ok || !body || body.success === false) throw new Error('SteamGridDB error' + (body && body.errors ? ': ' + body.errors.join(', ') : ' (' + r.status + ')'));
@@ -2604,8 +2613,8 @@ async function fetchArt(url, kind) {
   if (!SGDB_CDN.test(url)) throw new Error('Unexpected artwork address.');
   const src = proxyBase() ? proxyBase() + '/img?url=' + encodeURIComponent(url) : url;
   try {
-    const r = await fetch(src); if (!r.ok) throw new Error();
-    const blob = await r.blob();
+    const r = await sgdbFetch(src); if (!r.ok) throw new Error();
+    const blob = new Blob([await r.arrayBuffer()], { type: (r.headers.get('content-type') || 'image/png').split(';')[0] });
     return await readImage(new File([blob], 'art', { type: blob.type || 'image/png' }), kind === 'banner' ? 1800 : 600, kind === 'banner' ? 700 : 900);
   } catch (_) { return url; }
 }

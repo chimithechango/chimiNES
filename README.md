@@ -11,6 +11,8 @@ the frontend provides an interactive interface for loading ROMs, configuring con
 
 what's new in the remaster
 
+adding games: pick one or more .nes files, a .zip, or a whole folder (the folder button next to add rom), or drop any of them anywhere on the page. zips are unpacked in the browser (including zips inside zips and zips inside folders), subfolders are searched, files that aren't NES ROMs are skipped, and a game that's already in your library isn't added twice. a single game starts right away; several are added to the library.
+
 runs entirely on github pages: there's no chimiNES server. accounts, backups, RetroAchievements and netplay all work from the static site.
 
 accounts (optional): click the avatar in the top-right corner to create an account with a username, display name, profile picture, bio and colour. the account lives in your browser. a password is optional: it encrypts your backups (AES-GCM, key derived with PBKDF2) and you need it to restore them. it can't be recovered if you forget it. you can change your password, edit your profile, sign out or delete the account from the same menu.

@@ -88,6 +88,7 @@
           <button class="btn btn-primary pill" id="heroPlay"><svg class="i fill"><use href="#i-play"/></svg><span id="heroPlayLabel">Play</span></button>
           <button class="round" id="heroSave" hidden aria-label="Load latest save" title="Load latest save"><svg class="i"><use href="#i-load"/></svg></button>
           <button class="round" id="heroInfo" hidden aria-label="Game details" title="Game details & cover art"><svg class="i"><use href="#i-edit"/></svg></button>
+          <button class="round" id="heroFolder" hidden aria-label="Add a folder of ROMs" title="Add a folder of ROMs"><svg class="i"><use href="#i-folder"/></svg></button>
         </div>
       </div>
       <nav class="home-dock" aria-label="Home menu">
@@ -133,8 +134,8 @@
             <div class="empty-inner">
               <img src="controller.png" alt="" onerror="this.remove()">
               <h2>Ready when you are</h2>
-              <p>Drop a .nes ROM here or pick a game from your library.</p>
-              <button class="btn btn-primary" id="emptyOpenBtn"><svg class="i"><use href="#i-folder"/></svg>Choose ROM</button>
+              <p>Drop .nes ROMs, a .zip or a folder here, or pick a game from your library.</p>
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" id="emptyOpenBtn"><svg class="i"><use href="#i-plus"/></svg>Choose ROMs</button><button class="btn" id="emptyFolderBtn"><svg class="i"><use href="#i-folder"/></svg>Add folder</button></div>
             </div>
           </div>
         </div>
@@ -433,7 +434,8 @@
 <div class="ach-pop" id="achPop" role="status" aria-live="polite"></div>
 <input type="file" id="avatarFile" accept="image/*">
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<input type="file" id="romFile" accept=".nes,application/octet-stream">
+<input type="file" id="romFile" accept=".nes,.zip,application/zip,application/x-zip-compressed,application/octet-stream" multiple>
+<input type="file" id="romFolder" webkitdirectory multiple>
 <input type="file" id="stateFile" accept=".json,application/json">
 <input type="file" id="imageFile" accept="image/*">
 

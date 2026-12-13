@@ -882,13 +882,15 @@ function renderHomeInfo() {
     setScene(null);
     $('heroEyebrow').textContent = roms === null ? 'Storage unavailable' : (roms && roms.length ? 'Library' : 'Get started');
     $('heroTitle').textContent = roms && roms.length ? 'Add a game' : 'Welcome to chimiNES';
-    chip('.nes ROMs'); chip('Saved in this browser'); if (sgdbReady()) chip('Artwork from SteamGridDB');
-    $('heroDesc').hidden = false; $('heroDesc').textContent = 'Pick a ROM file or drop one anywhere on the page. It stays in your library for next time.';
+    chip('.nes, .zip and folders'); chip('Saved in this browser'); if (sgdbReady()) chip('Artwork from SteamGridDB');
+    $('heroDesc').hidden = false; $('heroDesc').textContent = 'Pick .nes ROMs, a .zip or a whole folder, or drop them anywhere on the page. They stay in your library for next time.';
     $('heroPlayLabel').textContent = 'Add ROM';
     $('heroPlay').onclick = openRomPicker;
+    $('heroFolder').hidden = false;
     return;
   }
   setScene(item);
+  $('heroFolder').hidden = true;
   const cur = isCurrent(item.name);
   $('heroEyebrow').textContent = cur ? (paused ? 'Paused' : 'Now playing') : (item.genre || 'Game');
   $('heroTitle').textContent = displayName(item);
@@ -1839,22 +1841,146 @@ async function loadBytes(bytes, name, save, skipAutoRestore = false) {
     if (!romLoaded) syncPlayUI();
   }
 }
-function loadFile(f) {
-  if (!f) return;
-  if (!/\.nes$/i.test(f.name)) { toast('Please choose a .nes ROM file.', 'error'); return; }
-  f.arrayBuffer().then(buf => loadBytes(new Uint8Array(buf), f.name, true)).catch(() => toast('Could not read that file.', 'error'));
+/* ---------------- Importing: .nes files, .zip archives and folders ---------------- */
+const NES_MAGIC = b => b.length >= 16 && b[0] === 0x4e && b[1] === 0x45 && b[2] === 0x53 && b[3] === 0x1a;
+const MAX_ROM_BYTES = 8 * 1024 * 1024; // bigger than any NES ROM
+const baseName = p => String(p || '').split(/[\\/]/).pop();
+const isJunkPath = p => /(^|\/)(__MACOSX\/|\.)/.test(p); // macOS resource forks, hidden files
+// Reads the .nes files out of a zip (also from zips inside it, one level deep).
+// Uses the browser's own DecompressionStream, so no library is needed.
+async function unzipRoms(buf, zipName, depth = 0) {
+  const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error(zipName + ' isn’t a readable zip file.');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  if (p === 0xffffffff) throw new Error(zipName + ' is a ZIP64 archive, which isn’t supported.');
+  const out = [], skipped = [];
+  for (let n = 0; n < count && p + 46 <= u8.length && dv.getUint32(p, true) === 0x02014b50; n++) {
+    const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const local = dv.getUint32(p + 42, true);
+    const path = new TextDecoder(flags & 0x800 ? 'utf-8' : 'latin1').decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    const isNes = /\.nes$/i.test(path), isZip = /\.zip$/i.test(path) && depth < 1;
+    if (path.endsWith('/') || isJunkPath(path) || (!isNes && !isZip)) continue;
+    if (flags & 1) { skipped.push(baseName(path) + ' (password-protected)'); continue; }
+    if (usize > (isZip ? 64 * 1024 * 1024 : MAX_ROM_BYTES)) { skipped.push(baseName(path) + ' (too big)'); continue; }
+    if (local + 30 > u8.length || dv.getUint32(local, true) !== 0x04034b50) { skipped.push(baseName(path) + ' (damaged)'); continue; }
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    const raw = u8.subarray(start, start + csize);
+    let data;
+    try {
+      if (method === 0) data = raw.slice();
+      else if (method === 8) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('this browser can’t unzip files; update it or unzip first');
+        data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      } else { skipped.push(baseName(path) + ' (unsupported compression)'); continue; }
+    } catch (e) { skipped.push(baseName(path) + ' (' + errMsg(e) + ')'); continue; }
+    if (isZip) { try { const inner = await unzipRoms(data.buffer, baseName(path), depth + 1); out.push(...inner.roms); skipped.push(...inner.skipped); } catch (e) { skipped.push(baseName(path) + ' (' + errMsg(e) + ')'); } }
+    else out.push({ name: baseName(path), bytes: data });
+  }
+  return { roms: out, skipped };
+}
+// Turns picked/dropped files (any mix of .nes and .zip) into ROMs.
+async function collectRoms(files, onProgress) {
+  const roms = [], skipped = [];
+  const list = files.filter(f => !isJunkPath(f.path || f.name) && /\.(nes|zip)$/i.test(f.name));
+  let i = 0;
+  for (const f of list) {
+    onProgress && onProgress(++i, list.length, f.name);
+    try {
+      if (/\.zip$/i.test(f.name)) { const r = await unzipRoms(await f.arrayBuffer(), f.name); roms.push(...r.roms); skipped.push(...r.skipped); }
+      else if (f.size > MAX_ROM_BYTES) skipped.push(f.name + ' (too big)');
+      else roms.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+    } catch (e) { skipped.push(f.name + ' (' + errMsg(e) + ')'); }
+  }
+  const good = [];
+  for (const r of roms) (NES_MAGIC(r.bytes) ? good : skipped).push(NES_MAGIC(r.bytes) ? r : r.name + ' (not an iNES ROM)');
+  return { roms: good, skipped, considered: list.length, ignored: files.length - list.length };
+}
+let importing = false;
+async function importFiles(files) {
+  files = [...(files || [])].filter(Boolean);
+  if (!files.length) return;
+  if (importing) { toast('Still adding the last batch of games…', 'info', 'import'); return; }
+  // One plain .nes file: load and play it, as before.
+  if (files.length === 1 && /\.nes$/i.test(files[0].name)) {
+    const f = files[0];
+    f.arrayBuffer().then(buf => loadBytes(new Uint8Array(buf), f.name, true)).catch(() => toast('Could not read that file.', 'error'));
+    return;
+  }
+  importing = true;
+  try {
+    const { roms: found, skipped, considered } = await collectRoms(files, (i, n, name) => { if (n > 1) toast('Reading ' + i + ' of ' + n + ': ' + name, 'info', 'import', 60000); });
+    if (!considered) { toast('No .nes or .zip files there.', 'error', 'import'); return; }
+    if (!found.length) { toast('No NES ROMs found' + (skipped.length ? ' (skipped: ' + skipped.slice(0, 3).join(', ') + (skipped.length > 3 ? '…' : '') + ')' : '') + '.', 'error', 'import', 6000); return; }
+    if (found.length === 1 && !np.running) { await loadBytes(found[0].bytes, found[0].name, true); if (skipped.length) toast('Loaded ' + stripExt(found[0].name) + ' · skipped ' + skipped.length + ' file' + (skipped.length === 1 ? '' : 's'), 'info', 'import'); return; }
+    // Several: add them all to the library (identical ROMs are only added once).
+    const local = await dbOp('readonly', s => s.getAll());
+    const have = new Set(); for (const rec of local) have.add(await cloud.romHash(rec));
+    let added = 0, dupes = 0; const addedNames = [];
+    for (const r of found) {
+      const hash = await sha1Hex(r.bytes);
+      if (have.has(hash)) { dupes++; continue; }
+      let name = /\.nes$/i.test(r.name) ? r.name : r.name + '.nes', n = 2;
+      while (local.some(x => sameRom(x.name, name))) name = stripExt(r.name) + ' (' + n++ + ').nes';
+      const buf = r.bytes.buffer.slice(r.bytes.byteOffset, r.bytes.byteOffset + r.bytes.byteLength);
+      const rec = { name, bytes: buf, savedAt: Date.now(), sha1: hash };
+      await dbOp('readwrite', s => s.put(rec));
+      local.push(rec); have.add(hash); added++; addedNames.push(name);
+      if (added % 10 === 0) toast('Adding games… ' + added + ' of ' + found.length, 'info', 'import', 60000);
+    }
+    await refreshData();
+    if (added) { cloud.changed(); if (roms.length >= 5) unlockTrophy('library-5'); if (roms.length >= 25) unlockTrophy('library-25'); }
+    const parts = [added ? 'Added ' + added + ' game' + (added === 1 ? '' : 's') : 'No new games'];
+    if (dupes) parts.push(dupes + ' already in your library');
+    if (skipped.length) parts.push(skipped.length + ' skipped');
+    toast(parts.join(' · '), added ? 'ok' : 'info', 'import', 5000);
+    if (skipped.length) console.info('chimiNES import skipped:', skipped);
+    if (view !== 'library') showView('library');
+    if (addedNames[0]) selectTile(addedNames[0]);
+    // Covers for the new games, one at a time, if automatic artwork is on.
+    if (added && sgdbReady() && pref.bool('sgdbAuto', true)) {
+      (async () => { for (const name of addedNames.slice(0, 50)) { try { await autoArtwork(name, { quiet: true }); } catch (_) { break; } } })();
+    }
+  } catch (e) {
+    toast('Couldn’t add those games: ' + errMsg(e), 'error', 'import');
+  } finally { importing = false; }
+}
+// Dropped items can include folders: walk them (files inside, all the way down).
+async function filesFromDrop(dt) {
+  const entries = [...(dt.items || [])].map(it => it.kind === 'file' && it.webkitGetAsEntry ? it.webkitGetAsEntry() : null);
+  if (!entries.some(Boolean)) return [...(dt.files || [])];
+  const out = [];
+  const fileOf = entry => new Promise((res, rej) => entry.file(res, rej));
+  const readAll = reader => new Promise((res, rej) => { const all = []; const next = () => reader.readEntries(b => { if (!b.length) res(all); else { all.push(...b); next(); } }, rej); next(); });
+  const walk = async (entry, path) => {
+    if (out.length > 5000) return;
+    if (entry.isFile) { const f = await fileOf(entry).catch(() => null); if (f) { f.path = path + entry.name; out.push(f); } }
+    else if (entry.isDirectory) for (const e of await readAll(entry.createReader()).catch(() => [])) await walk(e, path + entry.name + '/');
+  };
+  for (const e of entries) if (e) await walk(e, '');
+  return out;
 }
 function openRomPicker() { resumeAudio(); $('romFile').click(); }
-$('romFile').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+function openFolderPicker() { resumeAudio(); $('romFolder').click(); }
+$('romFile').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; importFiles(fs); });
+$('romFolder').addEventListener('change', e => { const fs = [...e.target.files]; for (const f of fs) f.path = f.webkitRelativePath || f.name; e.target.value = ''; importFiles(fs); });
 $('emptyOpenBtn').addEventListener('click', openRomPicker);
+$('emptyFolderBtn').addEventListener('click', openFolderPicker);
+$('heroFolder').addEventListener('click', openFolderPicker);
 let dragDepth = 0;
+const dropFiles = e => { const dt = e.dataTransfer; if (!dt) return; resumeAudio(); filesFromDrop(dt).then(importFiles).catch(err => toast('Couldn’t read what you dropped: ' + errMsg(err), 'error')); };
 stage.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; stage.classList.add('drag-active'); });
 stage.addEventListener('dragover', e => { e.preventDefault(); });
 stage.addEventListener('dragleave', e => { e.preventDefault(); if (--dragDepth <= 0) { dragDepth = 0; stage.classList.remove('drag-active'); } });
-stage.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; stage.classList.remove('drag-active'); resumeAudio(); loadFile(e.dataTransfer.files[0]); });
-// Dropping a file anywhere else on the page shouldn't navigate away from the emulator.
+stage.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); dragDepth = 0; stage.classList.remove('drag-active'); dropFiles(e); });
+// Dropping anywhere else on the page adds the games instead of navigating away.
 window.addEventListener('dragover', e => e.preventDefault());
-window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer && (e.dataTransfer.files.length || e.dataTransfer.items.length)) dropFiles(e); });
 
 /* ------------------------------------------------------------------
    Cheats
